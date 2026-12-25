@@ -1,0 +1,13 @@
+{
+  "name": "ahl-al-bayt-cafe-final-merge-candidate",
+  "version": "1.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node --test modules/phase5/tests/phase5.test.mjs modules/phase6/tests/phase6.test.mjs modules/phase7/tests/phase7.test.mjs tests/management-suite.test.mjs",
+    "check": "node --check src/management-suite.mjs && node --check modules/phase5/src/phase5-customer-quality.mjs && node --check modules/phase5/src/phase5-pos-adapter.mjs && node --check modules/phase6/src/phase6-analytics.mjs && node --check modules/phase6/src/phase6-adapter.mjs && node --check modules/phase7/src/phase7-enterprise-governance.mjs && node --check modules/phase7/src/phase7-pos-adapter.mjs"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}
