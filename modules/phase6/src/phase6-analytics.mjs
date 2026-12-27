@@ -1,0 +1,602 @@
+const BRANCHES = Object.freeze({
+  KAFR_EL_ARAB: 'KAFR_EL_ARAB',
+  EL_SHOROUK_2: 'EL_SHOROUK_2',
+});
+
+const BRANCH_LABELS = Object.freeze({
+  KAFR_EL_ARAB: 'كفر العرب',
+  EL_SHOROUK_2: 'الشروق 2',
+});
+
+const EXCLUDED_INVOICE_STATES = new Set(['void', 'voided', 'removed', 'cancelled', 'canceled', 'deleted']);
+const UNPAID_STATES = new Set(['unpaid', 'pending', 'due', 'credit', 'partially_paid']);
+
+function numberOrNull(value) {
+  if (value === null || value === undefined || value === '') return null;
+  const n = Number(value);
+  return Number.isFinite(n) ? n : null;
+}
+
+function firstNumber(...values) {
+  for (const value of values) {
+    const n = numberOrNull(value);
+    if (n !== null) return n;
+  }
+  return null;
+}
+
+function asArray(value) {
+  return Array.isArray(value) ? value : [];
+}
+
+function normalizeDate(value) {
+  if (!value) return null;
+  const date = value instanceof Date ? value : new Date(value);
+  return Number.isNaN(date.getTime()) ? null : date;
+}
+
+function cairoDayKey(value) {
+  const date = normalizeDate(value);
+  if (!date) return null;
+  const parts = new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Africa/Cairo', year: 'numeric', month: '2-digit', day: '2-digit',
+  }).formatToParts(date);
+  const map = Object.fromEntries(parts.map((part) => [part.type, part.value]));
+  return `${map.year}-${map.month}-${map.day}`;
+}
+
+function validBranch(value) {
+  return Object.hasOwn(BRANCH_LABELS, value) ? value : null;
+}
+
+function extractSyncRows(input, entity) {
+  return asArray(input?.syncRecords)
+    .filter((row) => row && row.entity === entity && row.deleted !== true)
+    .map((row) => ({ ...(row.payload || {}), branch: row.branch_code || row.payload?.branch }));
+}
+
+function rowsFor(input, key, entity) {
+  if (Array.isArray(input?.[key])) return input[key];
+  return extractSyncRows(input, entity);
+}
+
+function isExcludedInvoice(invoice) {
+  if (!invoice || invoice.voided === true || invoice.removed === true || invoice.deleted === true || invoice.mergedInto || invoice.splitParent || invoice.splitFrom || invoice.parentSplit || invoice.mergedFrom || invoice.refundStatus === 'confirmed_manual') return true;
+  const status = String(invoice.status || invoice.state || '').toLowerCase();
+  return EXCLUDED_INVOICE_STATES.has(status);
+}
+
+function invoiceDate(invoice) {
+  return normalizeDate(invoice.createdAt || invoice.date || invoice.issuedAt || invoice.updatedAt);
+}
+
+function invoiceNetSales(invoice) {
+  const subtotal = firstNumber(invoice.subtotal, invoice.subTotal, invoice.itemsSubtotal);
+  const discount = firstNumber(invoice.discount, invoice.discountAmount) ?? 0;
+  if (subtotal !== null) return Math.max(0, subtotal - discount);
+  const total = firstNumber(invoice.total, invoice.grandTotal);
+  return total === null ? null : Math.max(0, total - discount);
+}
+
+function invoiceGrandTotal(invoice) {
+  return firstNumber(invoice.total, invoice.grandTotal, invoice.totalAmount);
+}
+
+function paidState(invoice) {
+  if (invoice.paid === true || invoice.isPaid === true) return 'paid';
+  if (invoice.paid === false || invoice.isPaid === false) return 'unpaid';
+  const status = String(invoice.paymentStatus || invoice.collectionStatus || '').toLowerCase();
+  if (['paid', 'settled', 'collected', 'completed'].includes(status)) return 'paid';
+  if (UNPAID_STATES.has(status)) return status;
+  const paidAmount = numberOrNull(invoice.paidAmount ?? invoice.amountPaid);
+  if (paidAmount !== null) {
+    const total = invoiceGrandTotal(invoice);
+    if (total !== null && paidAmount >= total) return 'paid';
+    if (paidAmount > 0) return 'partially_paid';
+    return 'unpaid';
+  }
+  // Legacy POS `payment` is a payment method, not proof of collection.
+  return 'unknown';
+}
+
+function collectItemLines(invoice) {
+  return asArray(invoice.items).map((item) => {
+    if (!item || typeof item !== 'object') return null;
+    const quantity = firstNumber(item.quantity, item.qty, item.count) ?? 0;
+    const unitPrice = firstNumber(item.unitPrice, item.price, item.sellingPrice);
+    const lineRevenue = firstNumber(item.lineTotal, item.total, item.subtotal)
+      ?? (unitPrice === null ? null : unitPrice * quantity);
+    const productName = String(item.productName || item.name || item.title || 'منتج غير محدد').trim();
+    if (!productName || quantity <= 0) return null;
+    return { productId: String(item.productId || item.id || productName), productName, quantity, lineRevenue };
+  }).filter(Boolean);
+}
+
+function safePercent(numerator, denominator) {
+  return denominator > 0 ? Number(((numerator / denominator) * 100).toFixed(1)) : null;
+}
+
+function roundMoney(value) {
+  return Number((Number(value || 0) + Number.EPSILON).toFixed(2));
+}
+
+/**
+ * Builds a privacy-minimized analytics model from POS state or Supabase sync records.
+ * It never mutates its input and deliberately drops names, phone numbers and addresses.
+ */
+export function buildAnalytics(input = {}, options = {}) {
+  const allInvoices = rowsFor(input, 'invoices', 'invoices');
+  const invoices = allInvoices.filter((row) => !isExcludedInvoice(row));
+  const inventory = rowsFor(input, 'inventory', 'inventory');
+  const moves = rowsFor(input, 'moves', 'moves');
+  const payroll = rowsFor(input, 'payroll', 'payroll');
+  const costRows = rowsFor(input, 'inventoryCosts', 'inventoryCosts');
+  const costSnapshots = rowsFor(input, 'invoiceCostSnapshots', 'invoiceCostSnapshots');
+  const webOrders = rowsFor(input, 'webOrders', 'webOrders');
+  const employees = rowsFor(input, 'employees', 'employees');
+
+  const from = options.from ? cairoDayKey(options.from) : null;
+  const to = options.to ? cairoDayKey(options.to) : null;
+  const selectedBranch = options.branch ? validBranch(options.branch) : null;
+  const filteredMoves = moves.filter((row) => !selectedBranch || validBranch(row.branch || row.branchCode) === selectedBranch);
+  const filteredCostRows = costRows.filter((row) => !selectedBranch || validBranch(row.branch || row.branchCode || row.branch_code) === selectedBranch);
+  const filteredCostSnapshots = costSnapshots.filter((row) => !selectedBranch || validBranch(row.branch || row.branchCode || row.branch_code) === selectedBranch);
+  const filteredWebOrders = webOrders.filter((row) => !selectedBranch || validBranch(row.branch || row.branchCode || row.branch_code) === selectedBranch);
+  const filteredEmployees = employees.filter((row) => !selectedBranch || validBranch(row.branch || row.branchCode || row.branch_code) === selectedBranch);
+
+  const normalizedInvoices = invoices.map((invoice) => {
+    const date = invoiceDate(invoice);
+    const branch = validBranch(invoice.branch || invoice.branchCode);
+    const netSales = invoiceNetSales(invoice);
+    const grandTotal = invoiceGrandTotal(invoice);
+    const state = paidState(invoice);
+    return {
+      id: String(invoice.id || invoice.invoiceId || ''),
+      date: date?.toISOString() || null,
+      day: date ? cairoDayKey(date) : null,
+      branch,
+      netSales,
+      grandTotal,
+      discount: firstNumber(invoice.discount, invoice.discountAmount) ?? 0,
+      service: firstNumber(invoice.service, invoice.serviceAmount) ?? 0,
+      tax: firstNumber(invoice.tax, invoice.taxAmount) ?? 0,
+      paymentState: state,
+      paidAmount: firstNumber(invoice.paidAmount, invoice.amountPaid),
+      paymentMethod: String(invoice.paymentMethod || invoice.payment || 'غير محدد'),
+      orderType: String(invoice.orderType || invoice.order_type || 'غير محدد'),
+      hour: date ? Number(new Intl.DateTimeFormat('en-GB', { timeZone: 'Africa/Cairo', hour: '2-digit', hourCycle: 'h23' }).format(date)) : null,
+      items: collectItemLines(invoice),
+    };
+  }).filter((invoice) => {
+    if (!invoice.day || invoice.netSales === null) return false;
+    if (selectedBranch && invoice.branch !== selectedBranch) return false;
+    if (from && invoice.day < from) return false;
+    if (to && invoice.day > to) return false;
+    return true;
+  });
+
+  const branchSummaries = Object.values(BRANCHES).map((branchCode) => {
+    const branchInvoices = normalizedInvoices.filter((row) => row.branch === branchCode);
+    return summarizeInvoices(branchInvoices, branchCode);
+  });
+
+  const netSales = roundMoney(normalizedInvoices.reduce((sum, row) => sum + row.netSales, 0));
+  const grossReceipts = roundMoney(normalizedInvoices.reduce((sum, row) => sum + (row.grandTotal ?? 0), 0));
+  const discounts = roundMoney(normalizedInvoices.reduce((sum, row) => sum + row.discount, 0));
+  const knownPaidInvoices = normalizedInvoices.filter((row) => row.paymentState === 'paid');
+  const unpaidInvoices = normalizedInvoices.filter((row) => row.paymentState === 'unpaid' || row.paymentState === 'pending' || row.paymentState === 'due');
+  const partialInvoices = normalizedInvoices.filter((row) => row.paymentState === 'partially_paid');
+  const paidAmountKnown = normalizedInvoices.reduce((sum, row) => {
+    if (row.paidAmount !== null) return sum + row.paidAmount;
+    if (row.paymentState === 'paid') return sum + (row.grandTotal ?? 0);
+    return sum;
+  }, 0);
+
+  const dayMap = new Map();
+  for (const invoice of normalizedInvoices) {
+    const current = dayMap.get(invoice.day) || { date: invoice.day, invoices: 0, netSales: 0, discounts: 0 };
+    current.invoices += 1;
+    current.netSales += invoice.netSales;
+    current.discounts += invoice.discount;
+    dayMap.set(invoice.day, current);
+  }
+  const dailySales = [...dayMap.values()].sort((a, b) => a.date.localeCompare(b.date)).map((row) => ({
+    ...row, netSales: roundMoney(row.netSales), discounts: roundMoney(row.discounts),
+  }));
+
+  const productMap = new Map();
+  for (const invoice of normalizedInvoices) {
+    for (const item of invoice.items) {
+      const current = productMap.get(item.productId) || { productId: item.productId, productName: item.productName, quantity: 0, revenue: 0, revenueKnown: true };
+      current.quantity += item.quantity;
+      if (item.lineRevenue === null) current.revenueKnown = false;
+      else current.revenue += item.lineRevenue;
+      productMap.set(item.productId, current);
+    }
+  }
+  const topProducts = [...productMap.values()].sort((a, b) => b.quantity - a.quantity).slice(0, 10).map((row) => ({
+    ...row, revenue: row.revenueKnown ? roundMoney(row.revenue) : null,
+  }));
+
+  const aggregateGroup = (rows, keyName) => {
+    const map = new Map();
+    for (const row of rows) {
+      const key = String(row[keyName] || 'غير محدد');
+      const current = map.get(key) || { label: key, invoices: 0, netSales: 0, grossTotal: 0, knownCollected: 0 };
+      current.invoices += 1;
+      current.netSales += row.netSales;
+      current.grossTotal += row.grandTotal ?? 0;
+      if (row.paidAmount !== null) current.knownCollected += row.paidAmount;
+      else if (row.paymentState === 'paid') current.knownCollected += row.grandTotal ?? 0;
+      map.set(key, current);
+    }
+    return [...map.values()].map((row) => ({
+      ...row, netSales: roundMoney(row.netSales), grossTotal: roundMoney(row.grossTotal), knownCollected: roundMoney(row.knownCollected),
+    })).sort((a, b) => b.netSales - a.netSales);
+  };
+  const paymentMix = aggregateGroup(normalizedInvoices, 'paymentMethod');
+  const orderTypes = aggregateGroup(normalizedInvoices, 'orderType');
+  const hourMap = new Map();
+  for (const invoice of normalizedInvoices) {
+    if (invoice.hour === null) continue;
+    const current = hourMap.get(invoice.hour) || { hour: invoice.hour, invoices: 0, netSales: 0 };
+    current.invoices += 1;
+    current.netSales += invoice.netSales;
+    hourMap.set(invoice.hour, current);
+  }
+  const hourlySales = [...hourMap.values()].sort((a, b) => a.hour - b.hour).map((row) => ({ ...row, netSales: roundMoney(row.netSales) }));
+
+  const stockRows = inventory.filter((row) => !selectedBranch || validBranch(row.branch || row.branchCode) === selectedBranch).map((row) => {
+    const quantity = firstNumber(row.qty, row.quantity, row.stock) ?? 0;
+    const minimum = firstNumber(row.min, row.minimum, row.minQty) ?? 0;
+    return {
+      branch: validBranch(row.branch || row.branchCode),
+      productId: String(row.productId || row.id || row.name || ''),
+      productName: String(row.name || row.productName || 'صنف غير مسمى'),
+      quantity,
+      minimum,
+      status: minimum > 0 && quantity <= minimum ? (quantity <= minimum * 0.5 ? 'critical' : 'low') : 'ok',
+      unit: String(row.unit || ''),
+    };
+  });
+  const lowStock = stockRows.filter((row) => row.status !== 'ok').sort((a, b) => a.quantity - b.quantity);
+
+  const payrollRows = payroll.filter((row) => !selectedBranch || validBranch(row.branch || row.branchCode) === selectedBranch);
+  const payrollNet = roundMoney(payrollRows.reduce((sum, row) => sum + (firstNumber(row.net, row.total, row.paidAmount) ?? 0), 0));
+  const costByInvoice = new Map();
+  for (const row of filteredCostSnapshots) {
+    const invoiceId = String(row.invoiceId || row.invoice_id || '');
+    const branch = validBranch(row.branch || row.branchCode || row.branch_code);
+    if (!invoiceId) continue;
+    const key = `${branch || ''}:${invoiceId}`;
+    const current = costByInvoice.get(key) || { cost: 0, rows: 0, complete: true };
+    current.rows += 1;
+    current.cost += firstNumber(row.totalCost, row.total_cost, row.cost) ?? 0;
+    if (row.complete !== true) current.complete = false;
+    costByInvoice.set(key, current);
+  }
+  const invoiceCosts = normalizedInvoices.map((invoice) => {
+    const match = costByInvoice.get(`${invoice.branch || ''}:${invoice.id}`);
+    return { invoice, cost: match?.complete ? roundMoney(match.cost) : null };
+  });
+  const costCoveredInvoices = invoiceCosts.filter((row) => row.cost !== null);
+  const coverage = normalizedInvoices.length ? safePercent(costCoveredInvoices.length, normalizedInvoices.length) : null;
+  const grossProfitAvailable = normalizedInvoices.length > 0 && costCoveredInvoices.length === normalizedInvoices.length;
+  const costOfGoodsSold = grossProfitAvailable ? roundMoney(costCoveredInvoices.reduce((sum, row) => sum + row.cost, 0)) : null;
+  const grossProfit = grossProfitAvailable ? roundMoney(netSales - costOfGoodsSold) : null;
+
+  const movementTypeMap = new Map();
+  for (const row of filteredMoves) {
+    const type = String(row.type || row.movementType || 'غير محدد');
+    const current = movementTypeMap.get(type) || { type, movements: 0, quantity: 0 };
+    current.movements += 1;
+    current.quantity += firstNumber(row.qty, row.quantity) ?? 0;
+    movementTypeMap.set(type, current);
+  }
+  const movementByType = [...movementTypeMap.values()].map((row) => ({ ...row, quantity: roundMoney(row.quantity) }));
+
+  const dataQuality = {
+    validInvoices: normalizedInvoices.length,
+    excludedInvoices: allInvoices.filter((row) => isExcludedInvoice(row)).length,
+    unusableInvoiceRows: invoices.length - normalizedInvoices.length,
+    invoicesWithoutBranch: invoices.filter((row) => !validBranch(row.branch || row.branchCode)).length,
+    invoicesWithoutDate: invoices.filter((row) => !invoiceDate(row)).length,
+    invoicesWithUnknownPaymentState: normalizedInvoices.filter((row) => row.paymentState === 'unknown').length,
+    inventoryRows: stockRows.length,
+    lowStockRows: lowStock.length,
+    payrollRows: payrollRows.length,
+    inventoryCostRows: filteredCostRows.length,
+    invoiceCostSnapshotRows: filteredCostSnapshots.length,
+    invoicesWithCompleteCosts: costCoveredInvoices.length,
+    costCoveragePercent: coverage,
+    webOrders: filteredWebOrders.filter((row) => !['cancelled', 'canceled', 'deleted'].includes(String(row.status || '').toLowerCase())).length,
+    employeeRows: filteredEmployees.length,
+  };
+
+  const result = {
+    generatedAt: new Date().toISOString(),
+    currency: 'EGP',
+    timezone: 'Africa/Cairo',
+    filter: { branch: selectedBranch, from, to },
+    kpis: {
+      invoices: normalizedInvoices.length,
+      netSales,
+      grossReceipts,
+      discounts,
+      averageTicket: normalizedInvoices.length ? roundMoney(netSales / normalizedInvoices.length) : 0,
+      knownCollected: roundMoney(paidAmountKnown),
+      knownPaidInvoices: knownPaidInvoices.length,
+      unpaidInvoices: unpaidInvoices.length,
+      partiallyPaidInvoices: partialInvoices.length,
+      collectionCoveragePercent: normalizedInvoices.length ? safePercent(knownPaidInvoices.length, normalizedInvoices.length) : null,
+      payrollNet,
+      payrollToSalesPercent: netSales > 0 ? safePercent(payrollNet, netSales) : null,
+      costOfGoodsSold,
+      grossProfit,
+      grossMarginPercent: grossProfitAvailable && netSales > 0 ? safePercent(grossProfit, netSales) : null,
+    },
+    branches: branchSummaries,
+    dailySales,
+    topProducts,
+    paymentMix,
+    orderTypes,
+    hourlySales,
+    inventory: { totalTracked: stockRows.length, lowStock, rows: stockRows },
+    movements: {
+      count: filteredMoves.length,
+      negativeQuantityRows: filteredMoves.filter((row) => (firstNumber(row.qty, row.quantity) ?? 0) < 0).length,
+      byType: movementByType,
+    },
+    dataQuality,
+    forecast: buildSalesForecast(normalizedInvoices),
+  };
+  result.insights = buildInsights(result);
+  return result;
+}
+
+function summarizeInvoices(rows, branchCode) {
+  const netSales = roundMoney(rows.reduce((sum, row) => sum + row.netSales, 0));
+  const knownPaid = rows.filter((row) => row.paymentState === 'paid');
+  return {
+    branch: branchCode,
+    label: BRANCH_LABELS[branchCode],
+    invoices: rows.length,
+    netSales,
+    averageTicket: rows.length ? roundMoney(netSales / rows.length) : 0,
+    knownPaidInvoices: knownPaid.length,
+  };
+}
+
+/**
+ * Forecast is intentionally disabled until at least 20 valid invoices span 14 calendar days.
+ * The simple baseline is transparent (weekday averages + recent trend), not an opaque ML claim.
+ */
+export function buildSalesForecast(invoices, options = {}) {
+  const minimumInvoices = options.minimumInvoices ?? 20;
+  const minimumSpanDays = options.minimumSpanDays ?? 14;
+  const daysAhead = options.daysAhead ?? 7;
+  const byDay = new Map();
+  for (const invoice of asArray(invoices)) {
+    if (isExcludedInvoice(invoice)) continue;
+    const day = invoice.day || cairoDayKey(invoice.createdAt || invoice.date || invoice.issuedAt);
+    const net = firstNumber(invoice.netSales) ?? invoiceNetSales(invoice);
+    if (!day || net === null) continue;
+    const current = byDay.get(day) || { date: day, sales: 0, count: 0 };
+    current.sales += net;
+    current.count += 1;
+    byDay.set(day, current);
+  }
+  const sparseHistory = [...byDay.values()].sort((a, b) => a.date.localeCompare(b.date));
+  const first = sparseHistory[0]?.date;
+  const last = sparseHistory.at(-1)?.date;
+  const spanDays = first && last ? Math.floor((Date.parse(`${last}T00:00:00Z`) - Date.parse(`${first}T00:00:00Z`)) / 86400000) + 1 : 0;
+  const invoiceCount = sparseHistory.reduce((sum, row) => sum + row.count, 0);
+  const sparseByDate = new Map(sparseHistory.map((row) => [row.date, row]));
+  const history = [];
+  if (first && spanDays > 0) {
+    const startTime = Date.parse(`${first}T00:00:00Z`);
+    for (let offset = 0; offset < spanDays; offset += 1) {
+      const date = new Date(startTime + offset * 86400000).toISOString().slice(0, 10);
+      history.push(sparseByDate.get(date) || { date, sales: 0, count: 0 });
+    }
+  }
+  if (invoiceCount < minimumInvoices || spanDays < minimumSpanDays) {
+    return {
+      eligible: false,
+      method: 'weekday_baseline_with_trend',
+      required: { invoices: minimumInvoices, spanDays: minimumSpanDays },
+      observed: { invoices: invoiceCount, spanDays },
+      reason: invoiceCount < minimumInvoices
+        ? `نحتاج إلى ${minimumInvoices} فاتورة صحيحة على الأقل؛ المتاح ${invoiceCount}.`
+        : `نحتاج إلى ${minimumSpanDays} يومًا على الأقل من التغطية؛ المتاح ${spanDays}.`,
+      days: [],
+    };
+  }
+
+  const values = history.map((row) => row.sales);
+  const recent = values.slice(-7);
+  const previous = values.slice(-14, -7);
+  const recentMean = recent.reduce((a, b) => a + b, 0) / recent.length;
+  const previousMean = previous.length ? previous.reduce((a, b) => a + b, 0) / previous.length : recentMean;
+  const rawTrend = previousMean > 0 ? (recentMean - previousMean) / previousMean : 0;
+  const trend = Math.max(-0.2, Math.min(0.2, rawTrend));
+  const weekdayMap = new Map();
+  for (const row of history) {
+    const weekday = new Date(`${row.date}T12:00:00Z`).getUTCDay();
+    const stats = weekdayMap.get(weekday) || { sum: 0, count: 0 };
+    stats.sum += row.sales;
+    stats.count += 1;
+    weekdayMap.set(weekday, stats);
+  }
+  const days = [];
+  const lastDate = new Date(`${last}T12:00:00Z`);
+  for (let index = 1; index <= daysAhead; index += 1) {
+    const date = new Date(lastDate.getTime() + index * 86400000);
+    const key = date.toISOString().slice(0, 10);
+    const weekday = date.getUTCDay();
+    const stats = weekdayMap.get(weekday);
+    const baseline = stats ? stats.sum / stats.count : recentMean;
+    const trendWeight = index / Math.max(daysAhead, 1);
+    days.push({ date: key, expectedSales: roundMoney(Math.max(0, baseline * (1 + trend * trendWeight))) });
+  }
+  return {
+    eligible: true,
+    method: 'weekday_baseline_with_capped_7_day_trend',
+    confidence: invoiceCount >= 60 && spanDays >= 42 ? 'medium' : 'low',
+    observed: { invoices: invoiceCount, spanDays },
+    disclaimer: 'تقدير تشغيلي مبسط، وليس ضمانًا للمبيعات أو توصية مالية.',
+    days,
+  };
+}
+
+export function buildInsights(analytics) {
+  const insights = [];
+  const q = analytics.dataQuality;
+  if (q.inventoryCostRows === 0 || q.invoiceCostSnapshotRows === 0) {
+    insights.push({
+      id: 'profitability-data-gap', severity: 'warning', category: 'finance',
+      title: 'الربحية غير قابلة للحساب بعد',
+      message: 'تكلفة المخزون ولقطات تكلفة الفواتير غير متوفرة؛ لذلك لا يظهر النظام مجمل الربح أو هامش الربح.',
+      action: 'استكمل تكلفة المكونات ووثّق تكلفة الأصناف قبل اعتماد تقارير الربحية.',
+    });
+  }
+  if (q.validInvoices < 20) {
+    insights.push({
+      id: 'sales-history-thin', severity: 'info', category: 'analytics',
+      title: 'سجل المبيعات لا يكفي للتنبؤ',
+      message: `المتاح ${q.validInvoices} فاتورة صحيحة فقط في الفترة المحددة؛ التوقع الآلي متوقف حتى تتوفر عينة كافية.`,
+      action: 'استمر في تسجيل الفواتير بصورة منتظمة ثم راجع التوقع بعد اكتمال العينة.',
+    });
+  }
+  if (q.lowStockRows > 0) {
+    insights.push({
+      id: 'low-stock', severity: 'warning', category: 'inventory',
+      title: 'أصناف وصلت إلى حد إعادة الطلب',
+      message: `${q.lowStockRows} صنفًا عند الحد الأدنى أو أقل منه.`,
+      action: 'راجع الكميات الفعلية قبل إنشاء طلب شراء أو تحويل مخزون.',
+    });
+  }
+  if (q.invoicesWithoutDate > 0 || q.invoicesWithoutBranch > 0) {
+    insights.push({
+      id: 'invoice-data-quality', severity: 'warning', category: 'data_quality',
+      title: 'بعض الفواتير تحتاج استكمال بيانات',
+      message: `فواتير بلا تاريخ: ${q.invoicesWithoutDate}، وبلا فرع معروف: ${q.invoicesWithoutBranch}.`,
+      action: 'صحح بيانات المصدر قبل إدخال هذه السجلات في المقارنة بين الفروع.',
+    });
+  }
+  if (analytics.forecast.eligible) {
+    insights.push({
+      id: 'forecast-available', severity: 'info', category: 'forecast',
+      title: 'التنبؤ التشغيلي أصبح متاحًا',
+      message: `تم استيفاء الحد الأدنى من البيانات؛ درجة الثقة ${analytics.forecast.confidence === 'medium' ? 'متوسطة' : 'منخفضة'}.`,
+      action: 'قارن التقدير بالمبيعات الفعلية أسبوعيًا ولا تستخدمه وحده لقرارات الشراء.',
+    });
+  }
+  return insights;
+}
+
+/** A local, deterministic management copilot. It does not call an external AI service. */
+export function answerManagerQuestion(question, analytics) {
+  const q = String(question || '').trim().toLowerCase();
+  if (!q) return { intent: 'empty', title: 'اكتب سؤالك', answer: 'اكتب سؤالًا عن المبيعات أو المخزون أو الفروع أو جودة البيانات.', evidence: [] };
+
+  if (/مخزون|ناقص|نفد|إعادة طلب|stock|inventory|reorder/.test(q)) {
+    const rows = analytics.inventory.lowStock;
+    return {
+      intent: 'inventory', title: 'مراجعة المخزون',
+      answer: rows.length ? `يوجد ${rows.length} صنفًا عند الحد الأدنى أو أقل. راجع الكميات الفعلية قبل الشراء.` : 'لا تظهر أصناف تحت الحد الأدنى ضمن السجلات المتاحة.',
+      evidence: rows.slice(0, 8).map((row) => ({ label: row.productName, value: `${row.quantity} ${row.unit}` })),
+      limitation: 'النتيجة تعتمد على آخر كميات متزامنة؛ لا تثبت وجود المخزون الفعلي على الرف.',
+    };
+  }
+  if (/ربح|هامش|تكلف|profit|margin|cost/.test(q)) {
+    return {
+      intent: 'profitability', title: 'تحليل الربحية',
+      answer: analytics.kpis.grossProfit === null
+        ? 'لا يمكن حساب الربح أو الهامش بثقة؛ تكلفة المكونات ولقطات تكلفة الفواتير غير مكتملة.'
+        : `مجمل الربح المسجل ${roundMoney(analytics.kpis.grossProfit)} جنيه.`,
+      evidence: [
+        { label: 'سجلات تكلفة المخزون', value: analytics.dataQuality.inventoryCostRows },
+        { label: 'لقطات تكلفة الفواتير', value: analytics.dataQuality.invoiceCostSnapshotRows },
+      { label: 'تغطية تكلفة الفواتير', value: `${analytics.dataQuality.costCoveragePercent ?? 0}%` },
+      ],
+      limitation: 'لا تستخدم إجمالي الفاتورة أو الرواتب وحدهما كبديل لتكلفة البضاعة المباعة.',
+    };
+  }
+  if (/توقع|بكرة|الأسبوع|forecast|predict/.test(q)) {
+    return {
+      intent: 'forecast', title: 'توقع المبيعات',
+      answer: analytics.forecast.eligible
+        ? 'التوقع التشغيلي متاح، لكنه تقديري ويجب مراجعته مع المبيعات الفعلية.'
+        : `التوقع متوقف حاليًا: ${analytics.forecast.reason}`,
+      evidence: analytics.forecast.eligible ? analytics.forecast.days.slice(0, 7).map((row) => ({ label: row.date, value: `${row.expectedSales} ج.م` })) : [],
+      limitation: 'لا يوجد وعد بدقة التوقع؛ العينة القليلة أو الموسمية قد تغيّر النتيجة.',
+    };
+  }
+  if (/فرع|الشروق|كفر|branch|compare/.test(q)) {
+    return {
+      intent: 'branches', title: 'مقارنة الفروع',
+      answer: analytics.branches.map((row) => `${row.label}: ${row.invoices} فاتورة، وصافي مبيعات ${row.netSales} جنيه`).join(' — '),
+      evidence: analytics.branches.map((row) => ({ label: row.label, value: `${row.netSales} ج.م` })),
+      limitation: 'المقارنة تعكس البيانات المتزامنة فقط؛ غياب سجل أحد الفروع لا يعني توقفه عن العمل.',
+    };
+  }
+  if (/أعلى صنف|الصنف الأكثر|الأصناف الأكثر|الأكثر مبيع|منتج|منتجات|top product|best selling/.test(q)) {
+    return {
+      intent: 'products', title: 'الأصناف الأعلى حركة',
+      answer: analytics.topProducts.length
+        ? analytics.topProducts.slice(0, 5).map((row, index) => `${index + 1}) ${row.productName}: ${row.quantity} وحدة`).join(' — ')
+        : 'لا توجد تفاصيل أصناف كافية داخل الفواتير المتاحة.',
+      evidence: analytics.topProducts.slice(0, 5).map((row) => ({ label: row.productName, value: `${row.quantity} وحدة` })),
+      limitation: 'ترتيب الحركة حسب الكمية لا يعني بالضرورة أعلى ربح؛ بيانات التكلفة قد تكون غير مكتملة.',
+    };
+  }
+  if (/مبيعات|فاتور|sales|revenue|بيع/.test(q)) {
+    return {
+      intent: 'sales', title: 'ملخص المبيعات',
+      answer: `عدد الفواتير ${analytics.kpis.invoices}، وصافي المبيعات بعد الخصم وقبل الخدمة والضريبة ${analytics.kpis.netSales} جنيه، ومتوسط الفاتورة ${analytics.kpis.averageTicket} جنيه.`,
+      evidence: [
+        { label: 'صافي المبيعات', value: `${analytics.kpis.netSales} ج.م` },
+        { label: 'الخصومات', value: `${analytics.kpis.discounts} ج.م` },
+        { label: 'إجمالي الفواتير', value: analytics.kpis.invoices },
+      ],
+      limitation: 'المبيعات لا تساوي بالضرورة النقد المحصل؛ راجع حالة السداد لكل فاتورة.',
+    };
+  }
+  return {
+    intent: 'general', title: 'مساعد الإدارة التحليلي',
+    answer: 'أستطيع تحليل المبيعات، ومقارنة الفرعين، ومراجعة المخزون، وبيان جاهزية الربحية والتوقعات. لم أجد في السؤال مجالًا محددًا.',
+    evidence: analytics.insights.slice(0, 4).map((row) => ({ label: row.title, value: row.message })),
+    limitation: 'المساعد الحالي تحليلي محلي قائم على قواعد واضحة، وليس نموذج محادثة خارجيًا.',
+  };
+}
+
+function csvCell(value) {
+  let text = value === null || value === undefined ? '' : String(value);
+  if (/^[\s\u0000-\u001f]*[=+@-]/.test(text)) text = `'${text}`;
+  return `"${text.replace(/"/g, '""')}"`;
+}
+
+export function exportAnalyticsCsv(analytics) {
+  const rows = [
+    ['المؤشر', 'القيمة', 'الوحدة'],
+    ['عدد الفواتير', analytics.kpis.invoices, 'فاتورة'],
+    ['صافي المبيعات بعد الخصم وقبل الخدمة والضريبة', analytics.kpis.netSales, 'EGP'],
+    ['إجمالي الفواتير شامل الخدمة والضريبة', analytics.kpis.grossReceipts, 'EGP'],
+    ['الخصومات', analytics.kpis.discounts, 'EGP'],
+    ['متوسط الفاتورة', analytics.kpis.averageTicket, 'EGP'],
+    ['التحصيل المعروف فقط', analytics.kpis.knownCollected, 'EGP'],
+    ['تكاليف الرواتب المسجلة', analytics.kpis.payrollNet, 'EGP'],
+    ['تكلفة البضاعة المباعة', analytics.kpis.costOfGoodsSold ?? 'غير متاحة', 'EGP'],
+    ['مجمل الربح', analytics.kpis.grossProfit ?? 'غير متاح', 'EGP'],
+    ...analytics.branches.map((branch) => [branch.label, branch.netSales, 'EGP']),
+    ...analytics.topProducts.map((product) => [`كمية ${product.productName}`, product.quantity, 'وحدة']),
+    ...analytics.topProducts.filter((product) => product.revenue !== null).map((product) => [`مبيعات ${product.productName}`, product.revenue, 'EGP']),
+    ...analytics.paymentMix.map((row) => [`مبيعات طريقة الدفع ${row.label}`, row.netSales, 'EGP']),
+    ...analytics.orderTypes.map((row) => [`مبيعات نوع الطلب ${row.label}`, row.netSales, 'EGP']),
+  ];
+  return `\uFEFF${rows.map((row) => row.map(csvCell).join(',')).join('\r\n')}`;
+}
+
+export const PHASE6_BRANCHES = BRANCHES;
+export const PHASE6_BRANCH_LABELS = BRANCH_LABELS;
