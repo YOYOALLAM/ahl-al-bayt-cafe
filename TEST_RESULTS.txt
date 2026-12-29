@@ -1,0 +1,962 @@
+v22.16.0
+
+> ahl-al-bayt-cafe-final-merge-candidate@1.1.0 check
+> node --check src/management-suite.mjs && node --check modules/phase5/src/phase5-customer-quality.mjs && node --check modules/phase5/src/phase5-pos-adapter.mjs && node --check modules/phase6/src/phase6-analytics.mjs && node --check modules/phase6/src/phase6-adapter.mjs && node --check modules/phase7/src/phase7-enterprise-governance.mjs && node --check modules/phase7/src/phase7-pos-adapter.mjs
+
+
+> ahl-al-bayt-cafe-final-merge-candidate@1.1.0 test
+> node --test modules/phase5/tests/phase5.test.mjs modules/phase6/tests/phase6.test.mjs modules/phase7/tests/phase7.test.mjs tests/management-suite.test.mjs
+
+TAP version 13
+# Subtest: 01 - normalizes local Egyptian phone
+ok 1 - 01 - normalizes local Egyptian phone
+  ---
+  duration_ms: 2.751411
+  type: 'test'
+  ...
+# Subtest: 02 - normalizes Arabic digits
+ok 2 - 02 - normalizes Arabic digits
+  ---
+  duration_ms: 0.396099
+  type: 'test'
+  ...
+# Subtest: 03 - normalizes +20 country code
+ok 3 - 03 - normalizes +20 country code
+  ---
+  duration_ms: 0.295329
+  type: 'test'
+  ...
+# Subtest: 04 - rejects invalid Egyptian mobile
+ok 4 - 04 - rejects invalid Egyptian mobile
+  ---
+  duration_ms: 0.292245
+  type: 'test'
+  ...
+# Subtest: 05 - legacy boolean consent requires reconfirmation
+ok 5 - 05 - legacy boolean consent requires reconfirmation
+  ---
+  duration_ms: 0.220184
+  type: 'test'
+  ...
+# Subtest: timestamp-only legacy consent still requires reconfirmation
+ok 6 - timestamp-only legacy consent still requires reconfirmation
+  ---
+  duration_ms: 0.10339
+  type: 'test'
+  ...
+# Subtest: consent history uses event time rather than insertion order
+ok 7 - consent history uses event time rather than insertion order
+  ---
+  duration_ms: 10.379745
+  type: 'test'
+  ...
+# Subtest: duplicate consent event ids are rejected
+ok 8 - duplicate consent event ids are rejected
+  ---
+  duration_ms: 0.984675
+  type: 'test'
+  ...
+# Subtest: consent event requires explicit actor and source
+ok 9 - consent event requires explicit actor and source
+  ---
+  duration_ms: 0.603082
+  type: 'test'
+  ...
+# Subtest: 06 - never opted in is excluded
+ok 10 - 06 - never opted in is excluded
+  ---
+  duration_ms: 0.473875
+  type: 'test'
+  ...
+# Subtest: 07 - explicit consent is timestamped and verified
+ok 11 - 07 - explicit consent is timestamped and verified
+  ---
+  duration_ms: 0.235799
+  type: 'test'
+  ...
+# Subtest: 08 - withdrawal wins and excludes later campaigns
+ok 12 - 08 - withdrawal wins and excludes later campaigns
+  ---
+  duration_ms: 0.255522
+  type: 'test'
+  ...
+# Subtest: 09 - duplicate/invalid consent source rejected
+ok 13 - 09 - duplicate/invalid consent source rejected
+  ---
+  duration_ms: 0.166309
+  type: 'test'
+  ...
+# Subtest: CRM does not treat cash-on-delivery or refunded invoices as collected spend
+ok 14 - CRM does not treat cash-on-delivery or refunded invoices as collected spend
+  ---
+  duration_ms: 0.350757
+  type: 'test'
+  ...
+# Subtest: CRM handles boolean payment flags and never matches invalid empty phone numbers
+ok 15 - CRM handles boolean payment flags and never matches invalid empty phone numbers
+  ---
+  duration_ms: 0.250093
+  type: 'test'
+  ...
+# Subtest: 10 - metrics exclude void/removed invoices and sum collected money
+ok 16 - 10 - metrics exclude void/removed invoices and sum collected money
+  ---
+  duration_ms: 0.096601
+  type: 'test'
+  ...
+# Subtest: 11 - segment categorizes lapsed customers
+ok 17 - 11 - segment categorizes lapsed customers
+  ---
+  duration_ms: 0.083813
+  type: 'test'
+  ...
+# Subtest: 12 - VIP threshold is explicit
+ok 18 - 12 - VIP threshold is explicit
+  ---
+  duration_ms: 0.045317
+  type: 'test'
+  ...
+# Subtest: 13 - audience includes only verified opted-in profiles
+ok 19 - 13 - audience includes only verified opted-in profiles
+  ---
+  duration_ms: 1.43048
+  type: 'test'
+  ...
+# Subtest: 14 - audience deduplicates same phone and keeps latest verified profile
+ok 20 - 14 - audience deduplicates same phone and keeps latest verified profile
+  ---
+  duration_ms: 0.296554
+  type: 'test'
+  ...
+# Subtest: 15 - no consented audience can still be a valid zero-recipient draft
+ok 21 - 15 - no consented audience can still be a valid zero-recipient draft
+  ---
+  duration_ms: 0.322044
+  type: 'test'
+  ...
+# Subtest: 16 - quality case validates supported branches, rating and message
+ok 22 - 16 - quality case validates supported branches, rating and message
+  ---
+  duration_ms: 0.221364
+  type: 'test'
+  ...
+# Subtest: 17 - quality case rejects invalid rating and bank card-like data
+ok 23 - 17 - quality case rejects invalid rating and bank card-like data
+  ---
+  duration_ms: 0.167014
+  type: 'test'
+  ...
+# Subtest: 18 - creates an auditable quality ticket
+ok 24 - 18 - creates an auditable quality ticket
+  ---
+  duration_ms: 0.62103
+  type: 'test'
+  ...
+# Subtest: 19 - quality ticket state machine requires resolution note
+ok 25 - 19 - quality ticket state machine requires resolution note
+  ---
+  duration_ms: 0.786616
+  type: 'test'
+  ...
+# Subtest: 20 - closed tickets cannot be reopened
+ok 26 - 20 - closed tickets cannot be reopened
+  ---
+  duration_ms: 0.291954
+  type: 'test'
+  ...
+# Subtest: 21 - review invite is neutral, not rating-gated
+ok 27 - 21 - review invite is neutral, not rating-gated
+  ---
+  duration_ms: 0.363099
+  type: 'test'
+  ...
+# Subtest: 22 - accepts the official Google review-link host
+ok 28 - 22 - accepts the official Google review-link host
+  ---
+  duration_ms: 0.158419
+  type: 'test'
+  ...
+# Subtest: 23 - blocks non-Google review URLs
+ok 29 - 23 - blocks non-Google review URLs
+  ---
+  duration_ms: 0.158327
+  type: 'test'
+  ...
+# Subtest: CSV neutralizes spreadsheet formula-like customer fields
+ok 30 - CSV neutralizes spreadsheet formula-like customer fields
+  ---
+  duration_ms: 0.551994
+  type: 'test'
+  ...
+# Subtest: 24 - CSV escapes quotation marks and keeps UTF-8 BOM
+ok 31 - 24 - CSV escapes quotation marks and keeps UTF-8 BOM
+  ---
+  duration_ms: 1.793784
+  type: 'test'
+  ...
+# Subtest: 25 - adapter extends legacy state without dropping records
+ok 32 - 25 - adapter extends legacy state without dropping records
+  ---
+  duration_ms: 0.210417
+  type: 'test'
+  ...
+# Subtest: 26 - consent adapter updates existing profile only
+ok 33 - 26 - consent adapter updates existing profile only
+  ---
+  duration_ms: 0.191223
+  type: 'test'
+  ...
+# Subtest: 27 - consent adapter does not silently create customer
+ok 34 - 27 - consent adapter does not silently create customer
+  ---
+  duration_ms: 0.135594
+  type: 'test'
+  ...
+# Subtest: 28 - adapter creates quality ticket without network calls
+ok 35 - 28 - adapter creates quality ticket without network calls
+  ---
+  duration_ms: 0.126368
+  type: 'test'
+  ...
+# Subtest: 29 - adapter updates quality case with note
+ok 36 - 29 - adapter updates quality case with note
+  ---
+  duration_ms: 0.182694
+  type: 'test'
+  ...
+# Subtest: 30 - campaign adapter persists draft but never sends
+ok 37 - 30 - campaign adapter persists draft but never sends
+  ---
+  duration_ms: 0.622576
+  type: 'test'
+  ...
+# Subtest: 31 - customer consent withdrawal removes them from next audience
+ok 38 - 31 - customer consent withdrawal removes them from next audience
+  ---
+  duration_ms: 0.298798
+  type: 'test'
+  ...
+# Subtest: 32 - a timestamp alone cannot bypass the verified-consent audience gate
+ok 39 - 32 - a timestamp alone cannot bypass the verified-consent audience gate
+  ---
+  duration_ms: 0.223776
+  type: 'test'
+  ...
+# Subtest: 33 - campaign channel respects preferred contact method
+ok 40 - 33 - campaign channel respects preferred contact method
+  ---
+  duration_ms: 0.140248
+  type: 'test'
+  ...
+# Subtest: exports the two established branch codes
+ok 41 - exports the two established branch codes
+  ---
+  duration_ms: 2.873886
+  type: 'test'
+  ...
+# Subtest: calculates invoice count, net sales, fees, discounts and average ticket
+ok 42 - calculates invoice count, net sales, fees, discounts and average ticket
+  ---
+  duration_ms: 21.375712
+  type: 'test'
+  ...
+# Subtest: excludes merged and split-parent invoices to prevent double counting
+ok 43 - excludes merged and split-parent invoices to prevent double counting
+  ---
+  duration_ms: 0.69631
+  type: 'test'
+  ...
+# Subtest: excludes voided and removed invoices
+ok 44 - excludes voided and removed invoices
+  ---
+  duration_ms: 0.850294
+  type: 'test'
+  ...
+# Subtest: distinguishes known collection from gross invoice value
+ok 45 - distinguishes known collection from gross invoice value
+  ---
+  duration_ms: 0.788839
+  type: 'test'
+  ...
+# Subtest: does not treat legacy payment method as proof of payment
+ok 46 - does not treat legacy payment method as proof of payment
+  ---
+  duration_ms: 0.493672
+  type: 'test'
+  ...
+# Subtest: uses branch code to produce separate branch summaries
+ok 47 - uses branch code to produce separate branch summaries
+  ---
+  duration_ms: 1.354303
+  type: 'test'
+  ...
+# Subtest: branch filter only includes the selected branch
+ok 48 - branch filter only includes the selected branch
+  ---
+  duration_ms: 0.96766
+  type: 'test'
+  ...
+# Subtest: date filters are inclusive in Cairo day keys
+ok 49 - date filters are inclusive in Cairo day keys
+  ---
+  duration_ms: 1.563985
+  type: 'test'
+  ...
+# Subtest: aggregates daily sales chronologically
+ok 50 - aggregates daily sales chronologically
+  ---
+  duration_ms: 1.027394
+  type: 'test'
+  ...
+# Subtest: aggregates product quantity and line revenue
+ok 51 - aggregates product quantity and line revenue
+  ---
+  duration_ms: 0.674613
+  type: 'test'
+  ...
+# Subtest: supports item qty and quantity variants
+ok 52 - supports item qty and quantity variants
+  ---
+  duration_ms: 2.122963
+  type: 'test'
+  ...
+# Subtest: does not invent product revenue when line price is missing
+ok 53 - does not invent product revenue when line price is missing
+  ---
+  duration_ms: 0.550625
+  type: 'test'
+  ...
+# Subtest: identifies low stock and critical stock
+ok 54 - identifies low stock and critical stock
+  ---
+  duration_ms: 0.253354
+  type: 'test'
+  ...
+# Subtest: filters inventory by branch
+ok 55 - filters inventory by branch
+  ---
+  duration_ms: 0.094877
+  type: 'test'
+  ...
+# Subtest: counts movement anomalies without rewriting movements
+ok 56 - counts movement anomalies without rewriting movements
+  ---
+  duration_ms: 0.187605
+  type: 'test'
+  ...
+# Subtest: sums payroll net amounts as payroll cost only
+ok 57 - sums payroll net amounts as payroll cost only
+  ---
+  duration_ms: 0.208608
+  type: 'test'
+  ...
+# Subtest: does not infer gross profit when cost coverage is missing
+ok 58 - does not infer gross profit when cost coverage is missing
+  ---
+  duration_ms: 0.751914
+  type: 'test'
+  ...
+# Subtest: calculates gross profit only when every invoice has complete cost snapshots
+ok 59 - calculates gross profit only when every invoice has complete cost snapshots
+  ---
+  duration_ms: 1.385207
+  type: 'test'
+  ...
+# Subtest: partial invoice cost coverage leaves gross profit unavailable
+ok 60 - partial invoice cost coverage leaves gross profit unavailable
+  ---
+  duration_ms: 1.208407
+  type: 'test'
+  ...
+# Subtest: one incomplete cost line invalidates that invoice cost snapshot
+ok 61 - one incomplete cost line invalidates that invoice cost snapshot
+  ---
+  duration_ms: 0.88126
+  type: 'test'
+  ...
+# Subtest: forecast is disabled below minimum history threshold
+ok 62 - forecast is disabled below minimum history threshold
+  ---
+  duration_ms: 0.76208
+  type: 'test'
+  ...
+# Subtest: forecast is enabled with sufficient history
+ok 63 - forecast is enabled with sufficient history
+  ---
+  duration_ms: 4.222222
+  type: 'test'
+  ...
+# Subtest: forecast caps trend and does not produce negative daily sales
+ok 64 - forecast caps trend and does not produce negative daily sales
+  ---
+  duration_ms: 6.83021
+  type: 'test'
+  ...
+# Subtest: forecast threshold can be configured for controlled tests
+ok 65 - forecast threshold can be configured for controlled tests
+  ---
+  duration_ms: 1.310669
+  type: 'test'
+  ...
+# Subtest: insights warn when cost data is unavailable
+ok 66 - insights warn when cost data is unavailable
+  ---
+  duration_ms: 1.530472
+  type: 'test'
+  ...
+# Subtest: insights warn when sales sample is too small for forecast
+ok 67 - insights warn when sales sample is too small for forecast
+  ---
+  duration_ms: 0.946628
+  type: 'test'
+  ...
+# Subtest: manager assistant responds to inventory question
+ok 68 - manager assistant responds to inventory question
+  ---
+  duration_ms: 0.755719
+  type: 'test'
+  ...
+# Subtest: manager assistant refuses to invent profit figures
+ok 69 - manager assistant refuses to invent profit figures
+  ---
+  duration_ms: 1.572565
+  type: 'test'
+  ...
+# Subtest: manager assistant reports forecast limitation transparently
+ok 70 - manager assistant reports forecast limitation transparently
+  ---
+  duration_ms: 1.608837
+  type: 'test'
+  ...
+# Subtest: manager assistant compares branches from selected data
+ok 71 - manager assistant compares branches from selected data
+  ---
+  duration_ms: 1.596933
+  type: 'test'
+  ...
+# Subtest: manager assistant summarizes sales with definitions
+ok 72 - manager assistant summarizes sales with definitions
+  ---
+  duration_ms: 1.604289
+  type: 'test'
+  ...
+# Subtest: manager assistant asks for a usable question when input is empty
+ok 73 - manager assistant asks for a usable question when input is empty
+  ---
+  duration_ms: 0.704324
+  type: 'test'
+  ...
+# Subtest: CSV export includes UTF-8 BOM
+ok 74 - CSV export includes UTF-8 BOM
+  ---
+  duration_ms: 2.09887
+  type: 'test'
+  ...
+# Subtest: CSV export escapes quotes
+ok 75 - CSV export escapes quotes
+  ---
+  duration_ms: 0.991151
+  type: 'test'
+  ...
+# Subtest: CSV export neutralizes formula-like cells
+ok 76 - CSV export neutralizes formula-like cells
+  ---
+  duration_ms: 1.582186
+  type: 'test'
+  ...
+# Subtest: sync adapter reads existing entity/payload envelope
+ok 77 - sync adapter reads existing entity/payload envelope
+  ---
+  duration_ms: 1.607636
+  type: 'test'
+  ...
+# Subtest: sync adapter ignores deleted records
+ok 78 - sync adapter ignores deleted records
+  ---
+  duration_ms: 0.350048
+  type: 'test'
+  ...
+# Subtest: POS adapter consumes arrays without mutating source state
+ok 79 - POS adapter consumes arrays without mutating source state
+  ---
+  duration_ms: 1.752386
+  type: 'test'
+  ...
+# Subtest: POS adapter tolerates absent optional arrays
+ok 80 - POS adapter tolerates absent optional arrays
+  ---
+  duration_ms: 0.883385
+  type: 'test'
+  ...
+# Subtest: sync adapter drops customer and employee PII before analytics
+ok 81 - sync adapter drops customer and employee PII before analytics
+  ---
+  duration_ms: 1.085516
+  type: 'test'
+  ...
+# Subtest: handles invalid date rows without crashing
+ok 82 - handles invalid date rows without crashing
+  ---
+  duration_ms: 0.374269
+  type: 'test'
+  ...
+# Subtest: handles zero denominator without NaN or Infinity
+ok 83 - handles zero denominator without NaN or Infinity
+  ---
+  duration_ms: 0.336142
+  type: 'test'
+  ...
+# Subtest: does not mutate original invoice or inventory arrays
+ok 84 - does not mutate original invoice or inventory arrays
+  ---
+  duration_ms: 2.542455
+  type: 'test'
+  ...
+# Subtest: does not accept unknown branch names as valid branch data
+ok 85 - does not accept unknown branch names as valid branch data
+  ---
+  duration_ms: 0.712898
+  type: 'test'
+  ...
+# Subtest: supports snake_case cost snapshot payloads from Supabase
+ok 86 - supports snake_case cost snapshot payloads from Supabase
+  ---
+  duration_ms: 1.092491
+  type: 'test'
+  ...
+# Subtest: groups invoice totals by payment method and order type
+ok 87 - groups invoice totals by payment method and order type
+  ---
+  duration_ms: 2.785094
+  type: 'test'
+  ...
+# Subtest: groups invoice totals by Cairo local hour
+ok 88 - groups invoice totals by Cairo local hour
+  ---
+  duration_ms: 0.656124
+  type: 'test'
+  ...
+# Subtest: groups inventory movement quantities by movement type
+ok 89 - groups inventory movement quantities by movement type
+  ---
+  duration_ms: 0.157028
+  type: 'test'
+  ...
+# Subtest: manager assistant lists top moving products
+ok 90 - manager assistant lists top moving products
+  ---
+  duration_ms: 0.600127
+  type: 'test'
+  ...
+# Subtest: forecast excludes voided and removed source invoices
+ok 91 - forecast excludes voided and removed source invoices
+  ---
+  duration_ms: 1.523705
+  type: 'test'
+  ...
+# Subtest: branch filter scopes inventory movements consistently
+ok 92 - branch filter scopes inventory movements consistently
+  ---
+  duration_ms: 0.240747
+  type: 'test'
+  ...
+# Subtest: treats a sync invoice marked both voided and removed as non-sales
+ok 93 - treats a sync invoice marked both voided and removed as non-sales
+  ---
+  duration_ms: 0.114447
+  type: 'test'
+  ...
+# Subtest: approved branch registry contains only the two current branches
+ok 94 - approved branch registry contains only the two current branches
+  ---
+  duration_ms: 3.556521
+  type: 'test'
+  ...
+# Subtest: unknown role has no permissions
+ok 95 - unknown role has no permissions
+  ---
+  duration_ms: 0.151917
+  type: 'test'
+  ...
+# Subtest: owner capabilities include wildcard
+ok 96 - owner capabilities include wildcard
+  ---
+  duration_ms: 0.22299
+  type: 'test'
+  ...
+# Subtest: inactive membership is denied
+ok 97 - inactive membership is denied
+  ---
+  duration_ms: 0.178082
+  type: 'test'
+  ...
+# Subtest: owner may access registered branch
+ok 98 - owner may access registered branch
+  ---
+  duration_ms: 0.111157
+  type: 'test'
+  ...
+# Subtest: branch manager can access own dashboard
+ok 99 - branch manager can access own dashboard
+  ---
+  duration_ms: 0.082361
+  type: 'test'
+  ...
+# Subtest: branch manager audit access is restricted to assigned branch
+ok 100 - branch manager audit access is restricted to assigned branch
+  ---
+  duration_ms: 0.212813
+  type: 'test'
+  ...
+# Subtest: support audit access is restricted to assigned branch
+ok 101 - support audit access is restricted to assigned branch
+  ---
+  duration_ms: 0.0795
+  type: 'test'
+  ...
+# Subtest: branch manager cannot access other branch
+ok 102 - branch manager cannot access other branch
+  ---
+  duration_ms: 0.920247
+  type: 'test'
+  ...
+# Subtest: cashier can manage orders for assigned branch
+ok 103 - cashier can manage orders for assigned branch
+  ---
+  duration_ms: 0.401272
+  type: 'test'
+  ...
+# Subtest: cashier cannot manage staff
+ok 104 - cashier cannot manage staff
+  ---
+  duration_ms: 0.140375
+  type: 'test'
+  ...
+# Subtest: auditor can see finance reports at group level
+ok 105 - auditor can see finance reports at group level
+  ---
+  duration_ms: 0.256094
+  type: 'test'
+  ...
+# Subtest: non-owner cannot change tax rate
+ok 106 - non-owner cannot change tax rate
+  ---
+  duration_ms: 0.144443
+  type: 'test'
+  ...
+# Subtest: owner can change tax rate
+ok 107 - owner can change tax rate
+  ---
+  duration_ms: 0.080294
+  type: 'test'
+  ...
+# Subtest: unknown actions are denied by default
+ok 108 - unknown actions are denied by default
+  ---
+  duration_ms: 0.046641
+  type: 'test'
+  ...
+# Subtest: invalid branch code is denied
+ok 109 - invalid branch code is denied
+  ---
+  duration_ms: 0.043126
+  type: 'test'
+  ...
+# Subtest: branch readiness score is 100 with all gates
+ok 110 - branch readiness score is 100 with all gates
+  ---
+  duration_ms: 0.194558
+  type: 'test'
+  ...
+# Subtest: branch readiness is activation-ready with complete gates
+ok 111 - branch readiness is activation-ready with complete gates
+  ---
+  duration_ms: 0.160061
+  type: 'test'
+  ...
+# Subtest: branch readiness identifies missing gates
+ok 112 - branch readiness identifies missing gates
+  ---
+  duration_ms: 0.165642
+  type: 'test'
+  ...
+# Subtest: pilot readiness requires identity and critical pilot gates
+ok 113 - pilot readiness requires identity and critical pilot gates
+  ---
+  duration_ms: 0.096504
+  type: 'test'
+  ...
+# Subtest: invalid branch identity blocks readiness
+ok 114 - invalid branch identity blocks readiness
+  ---
+  duration_ms: 0.061765
+  type: 'test'
+  ...
+# Subtest: draft can transition to pilot when gates pass
+ok 115 - draft can transition to pilot when gates pass
+  ---
+  duration_ms: 0.144326
+  type: 'test'
+  ...
+# Subtest: draft cannot transition directly to active
+ok 116 - draft cannot transition directly to active
+  ---
+  duration_ms: 0.051592
+  type: 'test'
+  ...
+# Subtest: pilot cannot activate before all gates pass
+ok 117 - pilot cannot activate before all gates pass
+  ---
+  duration_ms: 0.04944
+  type: 'test'
+  ...
+# Subtest: pilot can activate when all gates pass
+ok 118 - pilot can activate when all gates pass
+  ---
+  duration_ms: 0.048199
+  type: 'test'
+  ...
+# Subtest: active branch can be suspended
+ok 119 - active branch can be suspended
+  ---
+  duration_ms: 0.044443
+  type: 'test'
+  ...
+# Subtest: suspended branch cannot activate directly
+ok 120 - suspended branch cannot activate directly
+  ---
+  duration_ms: 0.044932
+  type: 'test'
+  ...
+# Subtest: invalid transition state is rejected
+ok 121 - invalid transition state is rejected
+  ---
+  duration_ms: 1.035237
+  type: 'test'
+  ...
+# Subtest: branch draft rejects unsupported code
+ok 122 - branch draft rejects unsupported code
+  ---
+  duration_ms: 0.175079
+  type: 'test'
+  ...
+# Subtest: branch draft requires city
+ok 123 - branch draft requires city
+  ---
+  duration_ms: 0.126909
+  type: 'test'
+  ...
+# Subtest: branch draft rejects duplicate code
+ok 124 - branch draft rejects duplicate code
+  ---
+  duration_ms: 0.077383
+  type: 'test'
+  ...
+# Subtest: valid registered-code draft is only a local draft
+ok 125 - valid registered-code draft is only a local draft
+  ---
+  duration_ms: 0.115331
+  type: 'test'
+  ...
+# Subtest: sensitive keys are redacted recursively
+ok 126 - sensitive keys are redacted recursively
+  ---
+  duration_ms: 1.654878
+  type: 'test'
+  ...
+# Subtest: non-sensitive aggregates are retained
+ok 127 - non-sensitive aggregates are retained
+  ---
+  duration_ms: 0.105091
+  type: 'test'
+  ...
+# Subtest: audit event normalizes timestamp and redacts details
+ok 128 - audit event normalizes timestamp and redacts details
+  ---
+  duration_ms: 0.965074
+  type: 'test'
+  ...
+# Subtest: audit event rejects missing action
+ok 129 - audit event rejects missing action
+  ---
+  duration_ms: 0.414229
+  type: 'test'
+  ...
+# Subtest: audit event rejects unsupported branch
+ok 130 - audit event rejects unsupported branch
+  ---
+  duration_ms: 0.097022
+  type: 'test'
+  ...
+# Subtest: audit event rejects invalid timestamp
+ok 131 - audit event rejects invalid timestamp
+  ---
+  duration_ms: 0.072181
+  type: 'test'
+  ...
+# Subtest: scale readiness fails with missing operational controls
+ok 132 - scale readiness fails with missing operational controls
+  ---
+  duration_ms: 0.344523
+  type: 'test'
+  ...
+# Subtest: scale readiness succeeds only when every expansion gate passes
+ok 133 - scale readiness succeeds only when every expansion gate passes
+  ---
+  duration_ms: 0.14776
+  type: 'test'
+  ...
+# Subtest: scale assessment flags stale synchronization
+ok 134 - scale assessment flags stale synchronization
+  ---
+  duration_ms: 0.0793
+  type: 'test'
+  ...
+# Subtest: duplicate readiness rows cannot make an unready branch pass expansion
+ok 135 - duplicate readiness rows cannot make an unready branch pass expansion
+  ---
+  duration_ms: 0.069896
+  type: 'test'
+  ...
+# Subtest: scale readiness requires two distinct approved branch codes
+ok 136 - scale readiness requires two distinct approved branch codes
+  ---
+  duration_ms: 0.058741
+  type: 'test'
+  ...
+# Subtest: audit redaction covers personal identifiers and preserves prototype safety
+ok 137 - audit redaction covers personal identifiers and preserves prototype safety
+  ---
+  duration_ms: 0.122022
+  type: 'test'
+  ...
+# Subtest: group CSV neutralizes formula-like branch labels
+ok 138 - group CSV neutralizes formula-like branch labels
+  ---
+  duration_ms: 0.477185
+  type: 'test'
+  ...
+# Subtest: group snapshot aggregates branch members and sync records
+ok 139 - group snapshot aggregates branch members and sync records
+  ---
+  duration_ms: 0.908997
+  type: 'test'
+  ...
+# Subtest: group snapshot excludes deleted sync records
+ok 140 - group snapshot excludes deleted sync records
+  ---
+  duration_ms: 0.139301
+  type: 'test'
+  ...
+# Subtest: group snapshot does not include row-level PII
+ok 141 - group snapshot does not include row-level PII
+  ---
+  duration_ms: 0.113357
+  type: 'test'
+  ...
+# Subtest: governance risk flags branches without managers
+ok 142 - governance risk flags branches without managers
+  ---
+  duration_ms: 0.15469
+  type: 'test'
+  ...
+# Subtest: governance risk flags missing backup restore
+ok 143 - governance risk flags missing backup restore
+  ---
+  duration_ms: 0.147656
+  type: 'test'
+  ...
+# Subtest: governance risk flags security review gap
+ok 144 - governance risk flags security review gap
+  ---
+  duration_ms: 0.06554
+  type: 'test'
+  ...
+# Subtest: governance risk reports stale sync branches
+ok 145 - governance risk reports stale sync branches
+  ---
+  duration_ms: 0.066864
+  type: 'test'
+  ...
+# Subtest: state merge preserves existing unrelated POS keys
+ok 146 - state merge preserves existing unrelated POS keys
+  ---
+  duration_ms: 0.716069
+  type: 'test'
+  ...
+# Subtest: state merge keeps old arrays when patch array omitted
+ok 147 - state merge keeps old arrays when patch array omitted
+  ---
+  duration_ms: 0.314255
+  type: 'test'
+  ...
+# Subtest: CSV has UTF-8 BOM and escapes quotes
+ok 148 - CSV has UTF-8 BOM and escapes quotes
+  ---
+  duration_ms: 0.110043
+  type: 'test'
+  ...
+# Subtest: CSV includes aggregate data only
+ok 149 - CSV includes aggregate data only
+  ---
+  duration_ms: 0.060332
+  type: 'test'
+  ...
+# Subtest: adapter retains all pre-existing POS state keys
+ok 150 - adapter retains all pre-existing POS state keys
+  ---
+  duration_ms: 0.290094
+  type: 'test'
+  ...
+# Subtest: adapter produces branch readiness and summary
+ok 151 - adapter produces branch readiness and summary
+  ---
+  duration_ms: 0.096234
+  type: 'test'
+  ...
+# Subtest: adapter stores preview arrays rather than overwriting arbitrary fields
+ok 152 - adapter stores preview arrays rather than overwriting arbitrary fields
+  ---
+  duration_ms: 0.070449
+  type: 'test'
+  ...
+# Subtest: combined workspace keeps existing POS keys and does not mutate input arrays
+ok 153 - combined workspace keeps existing POS keys and does not mutate input arrays
+  ---
+  duration_ms: 20.928471
+  type: 'test'
+  ...
+# Subtest: consent update returns a new array and leaves caller state untouched
+ok 154 - consent update returns a new array and leaves caller state untouched
+  ---
+  duration_ms: 0.669907
+  type: 'test'
+  ...
+# Subtest: campaign integration stays draft-only and does not send
+ok 155 - campaign integration stays draft-only and does not send
+  ---
+  duration_ms: 2.888296
+  type: 'test'
+  ...
+# Subtest: sync workspace builds privacy-minimized analytics from authorized rows
+ok 156 - sync workspace builds privacy-minimized analytics from authorized rows
+  ---
+  duration_ms: 1.716454
+  type: 'test'
+  ...
+# Subtest: workspace fails closed when expansion evidence is incomplete
+ok 157 - workspace fails closed when expansion evidence is incomplete
+  ---
+  duration_ms: 0.655486
+  type: 'test'
+  ...
+1..157
+# tests 157
+# suites 0
+# pass 157
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 596.348063
+Static scan: no executable network/storage/dynamic-code/secret pattern found.

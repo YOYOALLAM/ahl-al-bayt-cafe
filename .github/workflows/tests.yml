@@ -1,0 +1,33 @@
+name: AHL AL-BAYT CAFE - Tests
+
+on:
+  push:
+    branches:
+      - integration/phases-5-6-7
+  pull_request:
+    branches:
+      - integration/phases-5-6-7
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: Syntax Check and Automated Tests
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Get repository files
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Check JavaScript syntax
+        run: npm run check
+
+      - name: Run automated tests
+        run: npm test
