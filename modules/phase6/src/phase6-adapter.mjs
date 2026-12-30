@@ -1,19 +1,36 @@
 import { buildAnalytics, answerManagerQuestion, exportAnalyticsCsv } from './phase6-analytics.mjs';
 
+const POS_BRANCH_CODES = Object.freeze({
+  'كفر العرب': 'KAFR_EL_ARAB',
+  'الشروق 2': 'EL_SHOROUK_2',
+});
+
+function normalizePosBranchRow(row) {
+  if (!row || typeof row !== 'object' || Array.isArray(row)) return row;
+  const source = row.branch ?? row.branchCode ?? row.branch_code;
+  const normalized = POS_BRANCH_CODES[source] || source;
+  return normalized === source ? { ...row } : { ...row, branch: normalized };
+}
+
+function normalizePosRows(rows) {
+  return Array.isArray(rows) ? rows.map(normalizePosBranchRow) : [];
+}
+
 /**
- * Read-only adapter for the existing POS state shape. It does not write to localStorage,
- * Supabase, sync queues, invoices, or employee records.
+ * Read-only adapter for the existing POS state shape.
+ * POS stores branch display labels in Arabic; analytics uses stable branch codes.
+ * Copies each row before normalization and never writes to the original state.
  */
 export function buildPhase6FromPosState(state = {}, options = {}) {
   return buildAnalytics({
-    invoices: Array.isArray(state.invoices) ? state.invoices : [],
-    inventory: Array.isArray(state.inventory) ? state.inventory : [],
-    moves: Array.isArray(state.moves) ? state.moves : [],
-    payroll: Array.isArray(state.payroll) ? state.payroll : [],
-    employees: Array.isArray(state.employees) ? state.employees : [],
-    inventoryCosts: Array.isArray(state.inventoryCosts) ? state.inventoryCosts : [],
-    invoiceCostSnapshots: Array.isArray(state.invoiceCostSnapshots) ? state.invoiceCostSnapshots : [],
-    webOrders: Array.isArray(state.webOrders) ? state.webOrders : [],
+    invoices: normalizePosRows(state.invoices),
+    inventory: normalizePosRows(state.inventory),
+    moves: normalizePosRows(state.moves),
+    payroll: normalizePosRows(state.payroll),
+    employees: normalizePosRows(state.employees),
+    inventoryCosts: normalizePosRows(state.inventoryCosts),
+    invoiceCostSnapshots: normalizePosRows(state.invoiceCostSnapshots),
+    webOrders: normalizePosRows(state.webOrders),
   }, options);
 }
 
