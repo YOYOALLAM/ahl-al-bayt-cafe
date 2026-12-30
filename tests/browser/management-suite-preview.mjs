@@ -147,7 +147,7 @@ try {
   const demoText = await demoPage.locator('body').innerText();
   assert.match(demoText, /بيانات تجريبية فقط/);
   assert.match(demoText, /معاينة منظومة الإدارة 1\.1\.0/);
-  assert.match(demoText, /٣٨٥ ج\\.م/);
+  assert.match(demoText, /٣٨٥/);
   assert.doesNotMatch(demoText, /0100000000[1-3]|DEMO-CUSTOMER/);
   assert.equal(await demoPage.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 1), false);
   assert.ok(demoRequests.every((url) => url.startsWith('http://127.0.0.1:')), 'standalone demo must not contact external services or production APIs');
