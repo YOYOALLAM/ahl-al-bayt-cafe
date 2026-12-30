@@ -414,3 +414,38 @@ test('treats a sync invoice marked both voided and removed as non-sales', () => 
   assert.equal(result.kpis.netSales, 0);
   assert.equal(result.dataQuality.excludedInvoices, 1);
 });
+
+
+test('normalizes Arabic POS branch labels for analytics without mutating live state', () => {
+  const posState = {
+    invoices: [
+      {
+        id: 'POS-AR-1', branch: 'كفر العرب', createdAt: '2026-12-30T10:00:00+02:00',
+        subtotal: 100, total: 110, paidAmount: 110,
+        items: [{ id: 'coffee', name: 'قهوة تركي', qty: 2, price: 50, line: 100 }],
+      },
+      {
+        id: 'POS-AR-2', branch: 'الشروق 2', createdAt: '2026-12-30T11:00:00+02:00',
+        subtotal: 80, total: 88, paidAmount: 88,
+        items: [{ id: 'tea', name: 'شاي', qty: 2, price: 40, line: 80 }],
+      },
+    ],
+    inventory: [
+      { id: 'stock-a', branch: 'كفر العرب', name: 'قهوة', qty: 2, min: 5 },
+      { id: 'stock-b', branch: 'الشروق 2', name: 'شاي', qty: 0, min: 4 },
+    ],
+    moves: [{ id: 'move-a', branch: 'كفر العرب', qty: -1 }],
+    payroll: [{ id: 'pay-a', branch: 'الشروق 2', net: 250 }],
+    employees: [],
+  };
+  const before = structuredClone(posState);
+  const result = buildPhase6FromPosState(posState);
+
+  assert.equal(result.kpis.invoices, 2);
+  assert.equal(result.branches.find((row) => row.branch === 'KAFR_EL_ARAB').netSales, 100);
+  assert.equal(result.branches.find((row) => row.branch === 'EL_SHOUROK_2').netSales, 80);
+  assert.equal(result.inventory.totalTracked, 2);
+  assert.equal(result.inventory.lowStock.length, 2);
+  assert.equal(result.kpis.payrollNet, 250);
+  assert.deepEqual(posState, before);
+});
