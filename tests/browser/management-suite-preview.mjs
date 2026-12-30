@@ -139,15 +139,18 @@ try {
 
   const demoPage = await browser.newPage({ viewport: { width: 390, height: 844 } });
   const demoErrors = [];
+  const demoRequests = [];
+  demoPage.on('request', (request) => demoRequests.push(request.url()));
   demoPage.on('pageerror', (error) => demoErrors.push(error.message));
   await demoPage.goto(`http://127.0.0.1:${address.port}/preview/management-suite-demo.html`, { waitUntil: 'load' });
   await demoPage.waitForSelector('#ahl-management-suite-preview .suite-card', { state: 'visible', timeout: 15000 });
   const demoText = await demoPage.locator('body').innerText();
   assert.match(demoText, /بيانات تجريبية فقط/);
-  assert.match(demoText, /معاينة منظومة الإدارة 1\\.1\\.0/);
-  assert.match(demoText, /قهوة تركي/);
+  assert.match(demoText, /معاينة منظومة الإدارة 1\.1\.0/);
+  assert.match(demoText, /٣٨٥ ج\\.م/);
   assert.doesNotMatch(demoText, /0100000000[1-3]|DEMO-CUSTOMER/);
   assert.equal(await demoPage.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 1), false);
+  assert.ok(demoRequests.every((url) => url.startsWith('http://127.0.0.1:')), 'standalone demo must not contact external services or production APIs');
   assert.deepEqual(demoErrors, [], 'standalone preview page should not report uncaught JavaScript errors');
   await demoPage.close();
 
