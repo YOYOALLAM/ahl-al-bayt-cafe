@@ -136,6 +136,21 @@ try {
   await page.waitForFunction(() => document.querySelector('#ahl-management-suite-preview')?.hidden === false);
 
   assert.deepEqual(pageErrors, [], 'browser should not report uncaught JavaScript errors');
+
+  const demoPage = await browser.newPage({ viewport: { width: 390, height: 844 } });
+  const demoErrors = [];
+  demoPage.on('pageerror', (error) => demoErrors.push(error.message));
+  await demoPage.goto(`http://127.0.0.1:${address.port}/preview/management-suite-demo.html`, { waitUntil: 'load' });
+  await demoPage.waitForSelector('#ahl-management-suite-preview .suite-card', { state: 'visible', timeout: 15000 });
+  const demoText = await demoPage.locator('body').innerText();
+  assert.match(demoText, /بيانات تجريبية فقط/);
+  assert.match(demoText, /معاينة منظومة الإدارة 1\\.1\\.0/);
+  assert.match(demoText, /قهوة تركي/);
+  assert.doesNotMatch(demoText, /0100000000[1-3]|DEMO-CUSTOMER/);
+  assert.equal(await demoPage.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 1), false);
+  assert.deepEqual(demoErrors, [], 'standalone preview page should not report uncaught JavaScript errors');
+  await demoPage.close();
+
   console.log('PASS: actual POS integration bootstrap loaded the preview module');
   console.log('PASS: Arabic branch label produced a valid invoice analytics count');
   console.log('PASS: customer names and phone numbers were not rendered');
