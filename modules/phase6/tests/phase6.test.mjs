@@ -443,7 +443,7 @@ test('normalizes Arabic POS branch labels for analytics without mutating live st
 
   assert.equal(result.kpis.invoices, 2);
   assert.equal(result.branches.find((row) => row.branch === 'KAFR_EL_ARAB').netSales, 100);
-  assert.equal(result.branches.find((row) => row.branch === 'EL_SHOUROK_2').netSales, 80);
+  assert.equal(result.branches.find((row) => row.branch === 'EL_SHOROUK_2').netSales, 80);
   assert.equal(result.inventory.totalTracked, 2);
   assert.equal(result.inventory.lowStock.length, 2);
   assert.equal(result.kpis.payrollNet, 250);
