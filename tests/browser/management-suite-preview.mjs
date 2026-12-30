@@ -7,7 +7,7 @@ import { chromium } from 'playwright';
 
 const root = resolve(fileURLToPath(new URL('../..', import.meta.url)));
 const posHtml = await readFile(resolve(root, 'pos.html'), 'utf8');
-const match = posHtml.match(/<script id="v110-management-suite-integration">([\\s\\S]*?)<\\/script>/);
+const match = posHtml.match(/<script id="v110-management-suite-integration">([\s\S]*?)<\/script>/);
 assert.ok(match, 'POS integration bootstrap script must exist');
 const integrationScript = match[1];
 
@@ -116,11 +116,12 @@ try {
 
   const invoiceCard = page.locator('#ahl-management-suite-preview .suite-card').filter({ hasText: 'فواتير صالحة للتحليل' });
   const invoiceValue = await invoiceCard.locator('strong').innerText();
-  assert.match(invoiceValue, /[١-٩1-9]/, 'Arabic POS branch label must normalize so sales invoices are counted');
+  const asciiDigits = (value) => value.replace(/[٠-٩]/g, (digit) => String('٠١٢٣٤٥٦٧٨٩'.indexOf(digit)));
+  assert.match(asciiDigits(invoiceValue), /1/, 'Arabic POS branch label must normalize so sales invoices are counted');
 
   const salesCard = page.locator('#ahl-management-suite-preview .suite-card').filter({ hasText: 'صافي المبيعات' });
   const salesValue = await salesCard.locator('strong').innerText();
-  assert.match(salesValue, /100/, 'POS invoice sales amount should appear in the analytics preview');
+  assert.match(asciiDigits(salesValue), /100/, 'POS invoice sales amount should appear in the analytics preview');
 
   const stateAfterInitialRender = await page.evaluate(() => JSON.stringify(window.state));
   assert.equal(stateAfterInitialRender, JSON.stringify(fixtureState), 'rendering the preview must not mutate POS state');
