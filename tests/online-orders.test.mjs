@@ -91,3 +91,21 @@ test("customer orders use the secure server API instead of a local demo order", 
   assert.match(websiteSource, /await client\.create\(payload\)/);
   assert.doesNotMatch(websiteSource, /تم إنشاء طلب تجريبي وإرساله إلى مركز التشغيل/);
 });
+
+import { readFileSync } from "node:fs";
+const edgeSource = readFileSync(new URL("../supabase/functions/cafe-web-orders/index.ts", import.meta.url), "utf8");
+test("the online status endpoint exposes server-configured fee and tax rates", () => {
+  assert.match(edgeSource, /service_rate:serviceRate/);
+  assert.match(edgeSource, /tax_rate:taxRate/);
+  assert.match(edgeSource, /a==="status"/);
+});
+test("branch manager can read and route branch orders but cannot collect them", () => {
+  assert.match(edgeSource, /\["manager","cashier","kitchen"\]/);
+  assert.match(edgeSource, /\["owner","manager","cashier"\]/);
+  assert.match(edgeSource, /m\.role!==\"owner\"/);
+});
+test("the customer order confirmation has no demo-only language", () => {
+  assert.doesNotMatch(websiteSource, /تأكيد الطلب التجريبي|سيظهر الطلب في الكاشير والمطبخ التجريبيين/);
+  assert.match(websiteSource, /الإجمالي النهائي/);
+  assert.match(websiteSource, /c4FinalPreview/);
+});
