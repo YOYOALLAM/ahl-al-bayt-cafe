@@ -1,5 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import {
   buildOnlineOrderPayload,
   createOnlineOrdersClient,
@@ -74,7 +75,6 @@ test("surfaces the API 423 message and does not pretend the order succeeded", as
   });
 });
 
-import { readFileSync } from "node:fs";
 const posSource = readFileSync(new URL("../pos.html", import.meta.url), "utf8");
 const websiteSource = readFileSync(new URL("../index.html", import.meta.url), "utf8");
 
