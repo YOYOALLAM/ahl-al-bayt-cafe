@@ -629,6 +629,7 @@ tbody tr:last-child td{border-bottom:0}
 @media(prefers-reduced-motion:reduce){html:focus-within{scroll-behavior:auto}*,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important;scroll-behavior:auto!important}}
 </style>
 <meta name="referrer" content="strict-origin-when-cross-origin">
+<link rel="manifest" href="./manifest.webmanifest"><meta name="theme-color" content="#244D63">
 </head>
 <body>
 <div class="app">
@@ -2381,6 +2382,12 @@ function publicMenuHTML(){let items=state.menu.filter(x=>x.active!==false).map(x
  if(typeof originalLogout==='function')window.logoutUser=function(){stop();return originalLogout.apply(this,arguments)};
  ensurePanel();
 })();
+</script>
+
+<script id="ahl-pwa-registration">
+if('serviceWorker' in navigator){
+ window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js',{scope:'./'}).then(()=>console.info('AHL PWA shell is ready')).catch(error=>console.warn('AHL PWA is unavailable:',error)));
+}
 </script>
 
 </body></html>`}
