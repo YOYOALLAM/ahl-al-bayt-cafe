@@ -85,7 +85,7 @@ try {
   await page.waitForTimeout(1200);
   const diagnostic = await page.evaluate(() => ({ portalClass: document.querySelector('#customerPortal')?.className, status: document.querySelector('#c4OnlineStatus')?.textContent, button: document.querySelector('#c4OrderForm button[type=submit]')?.disabled }));
   assert.ok(diagnostic.portalClass?.includes('open'), JSON.stringify({ diagnostic, pageErrors, consoleLog, requestLog, actions }));
-  await page.waitForFunction(() => document.querySelector('#c4OnlineStatus')?.textContent.includes('متوقف مؤقتًا'), { timeout: 12000 }).catch(() => { throw new Error(JSON.stringify({ diagnostic, pageErrors, consoleLog, requestLog, actions })); });
+  await page.waitForFunction(() => document.querySelector('#c4OnlineStatus')?.textContent.includes('متوقف مؤقتًا'), null, { timeout: 12000 }).catch(() => { throw new Error(JSON.stringify({ diagnostic, pageErrors, consoleLog, requestLog, actions })); });
   const submit = page.locator('#c4OrderForm button[type="submit"]');
   assert.equal(await submit.isDisabled(), true, 'checkout must remain disabled while the backend gate is off');
   assert.match(await page.locator('#c4OnlineStatus').innerText(), /متوقف مؤقتًا/);
