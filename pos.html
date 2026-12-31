@@ -2331,7 +2331,7 @@ function publicMenuHTML(){let items=state.menu.filter(x=>x.active!==false).map(x
  }
  function renderOrders(data){
   const list=document.getElementById('ahlOnlineOrdersList'),status=document.getElementById('ahlOnlineOrdersStatus');if(!list||!status)return;
-  const role=data.role||currentUser?.role||'',allowed=['owner','cashier'].includes(role);
+  const role=data.role||currentUser?.role||'',allowed=['owner','manager','cashier'].includes(role);
   const open=(Array.isArray(data.orders)?data.orders:[]).filter(o=>['pending','sent_to_pos'].includes(o.status)).slice(0,30);
   status.textContent='تم التحديث الآن · '+open.length+' طلب مفتوح · '+(data.branches||[]).map(b=>b==='KAFR_EL_ARAB'?'كفر العرب':'الشروق 2').join('، ');
   if(!open.length){list.innerHTML='<div class="empty">لا توجد طلبات موقع مفتوحة لهذا الحساب أو الفرع.</div>';return}
@@ -2375,7 +2375,7 @@ function publicMenuHTML(){let items=state.menu.filter(x=>x.active!==false).map(x
   window.showPage=function(id){const result=originalShowPage.apply(this,arguments);if(id==='kitchen'&&result)start();else stop();return result};
  }
  document.getElementById('kitchenBranch')?.addEventListener('change',()=>{if(currentPage==='kitchen')void loadOrders()});
- document.addEventListener('visibilitychange',()=>{if(!document.hidden&&currentPage==='kitchen')void loadOrders();else if(document.hidden)stop()});
+ document.addEventListener('visibilitychange',()=>{if(!document.hidden&&currentPage==='kitchen')start();else if(document.hidden)stop()});
  window.addEventListener('online',()=>{if(currentPage==='kitchen')void loadOrders()});
  const originalLogout=window.logoutUser;
  if(typeof originalLogout==='function')window.logoutUser=function(){stop();return originalLogout.apply(this,arguments)};
