@@ -41,6 +41,10 @@ try {
   const page = await browser.newPage({ viewport: { width: 390, height: 844 }, isMobile: true });
   const pageErrors = [];
   const actions = [];
+  const requestLog = [];
+  const consoleLog = [];
+  page.on('request', request => requestLog.push({ url: request.url(), method: request.method() }));
+  page.on('console', message => consoleLog.push(message.text()));
   page.on('pageerror', error => pageErrors.push(error.message));
   await page.route('**/*', async route => {
     const url = route.request().url();
@@ -76,9 +80,12 @@ try {
     }
     await route.continue();
   });
-  await page.goto(`http://127.0.0.1:${address.port}/index.html`, { waitUntil: 'domcontentloaded' });
+  await page.goto(`http://127.0.0.1:${address.port}/index.html`, { waitUntil: 'load' });
   await page.locator('#customerOpenBtn').click();
-  await page.waitForFunction(() => document.querySelector('#c4OnlineStatus')?.textContent.includes('متوقفة مؤقتًا'));
+  await page.waitForTimeout(1200);
+  const diagnostic = await page.evaluate(() => ({ portalClass: document.querySelector('#customerPortal')?.className, status: document.querySelector('#c4OnlineStatus')?.textContent, button: document.querySelector('#c4OrderForm button[type=submit]')?.disabled }));
+  assert.ok(diagnostic.portalClass?.includes('open'), JSON.stringify({ diagnostic, pageErrors, consoleLog, requestLog, actions }));
+  await page.waitForFunction(() => document.querySelector('#c4OnlineStatus')?.textContent.includes('متوقفة مؤقتًا'), { timeout: 12000 }).catch(() => { throw new Error(JSON.stringify({ diagnostic, pageErrors, consoleLog, requestLog, actions })); });
   const submit = page.locator('#c4OrderForm button[type="submit"]');
   assert.equal(await submit.isDisabled(), true, 'checkout must remain disabled while the backend gate is off');
   assert.match(await page.locator('#c4OnlineStatus').innerText(), /متوقفة مؤقتًا/);
