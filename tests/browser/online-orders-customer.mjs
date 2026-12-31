@@ -45,13 +45,18 @@ try {
   await page.route('**/*', async route => {
     const url = route.request().url();
     if (url === 'https://nmvirrokyfkazufimooy.supabase.co/functions/v1/cafe-web-orders') {
+      const corsHeaders = { 'access-control-allow-origin': '*', 'access-control-allow-headers': 'apikey,content-type', 'access-control-allow-methods': 'POST,OPTIONS' };
+      if (route.request().method() === 'OPTIONS') {
+        await route.fulfill({ status: 204, headers: corsHeaders });
+        return;
+      }
       const body = route.request().postDataJSON();
       actions.push(body?.action);
       if (body?.action === 'status') {
         await route.fulfill({
           status: 200,
           contentType: 'application/json',
-          headers: { 'access-control-allow-origin': '*', 'access-control-allow-headers': 'apikey,content-type', 'access-control-allow-methods': 'POST,OPTIONS' },
+          headers: corsHeaders,
           body: JSON.stringify({ ok: true, enabled: false, service_rate: 5, tax_rate: 5, supported_order_types: ['pickup'], reason: 'الطلبات الإلكترونية متوقفة مؤقتًا.' }),
         });
       } else {
