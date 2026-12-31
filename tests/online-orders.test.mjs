@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+
 import {
   buildOnlineOrderPayload,
   createOnlineOrdersClient,
@@ -92,7 +93,7 @@ test("customer orders use the secure server API instead of a local demo order", 
   assert.doesNotMatch(websiteSource, /تم إنشاء طلب تجريبي وإرساله إلى مركز التشغيل/);
 });
 
-import { readFileSync } from "node:fs";
+
 const edgeSource = readFileSync(new URL("../supabase/functions/cafe-web-orders/index.ts", import.meta.url), "utf8");
 test("the online status endpoint exposes server-configured fee and tax rates", () => {
   assert.match(edgeSource, /service_rate:serviceRate/);
