@@ -21,7 +21,12 @@ async function invoiceFor(o:any){const q=new URLSearchParams({select:"record_key
 
 async function orderServiceStatus(){
  const enabled=await webOrdersEnabled();
- return res({ok:true,enabled,supported_order_types:["pickup"],supported_payment_methods:["cash_at_pickup","card_at_pickup","wallet_at_pickup"],reason:enabled?null:"الطلبات الإلكترونية متوقفة مؤقتًا حتى اعتماد إعدادات الخدمة والضريبة واختبار التشغيل."});
+ const q=new URLSearchParams({select:"payload",org_id:"eq."+ORG,branch_code:"eq.GLOBAL",entity:"eq.settings",record_key:"eq.app-settings",deleted:"eq.false",limit:"1"});
+ const rows=await admin("/rest/v1/cafe_sync_records?"+q);
+ const settings=Array.isArray(rows)?rows[0]?.payload||{}:{};
+ const serviceRate=Number(settings.service||0),taxRate=Number(settings.tax||0);
+ if(!Number.isFinite(serviceRate)||!Number.isFinite(taxRate)||serviceRate<0||serviceRate>20||taxRate<0||taxRate>20)throw new Error("تعذر قراءة إعدادات الرسوم والضريبة.");
+ return res({ok:true,enabled,service_rate:serviceRate,tax_rate:taxRate,supported_order_types:["pickup"],supported_payment_methods:["cash_at_pickup","card_at_pickup","wallet_at_pickup"],reason:enabled?null:"الطلبات الإلكترونية متوقفة مؤقتًا حتى اعتماد إعدادات الخدمة والضريبة واختبار التشغيل."});
 }
 async function webOrdersEnabled(){
   const q=new URLSearchParams({select:"payload",org_id:"eq."+ORG,branch_code:"eq.GLOBAL",entity:"eq.settings",record_key:"eq.app-settings",deleted:"eq.false",limit:"1"});
