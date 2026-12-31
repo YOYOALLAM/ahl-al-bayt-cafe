@@ -45,7 +45,7 @@ try {
   const consoleLog = [];
   page.on('request', request => requestLog.push({ url: request.url(), method: request.method() }));
   page.on('console', message => consoleLog.push(message.text()));
-  page.on('pageerror', error => pageErrors.push(error.message));
+  page.on('pageerror', error => pageErrors.push(error.stack || error.message));
   await page.route('**/*', async route => {
     const url = route.request().url();
     if (url === 'https://nmvirrokyfkazufimooy.supabase.co/functions/v1/cafe-web-orders') {
