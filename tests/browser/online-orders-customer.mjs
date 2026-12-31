@@ -91,6 +91,8 @@ try {
   assert.match(await page.locator('#c4OnlineStatus').innerText(), /متوقف مؤقتًا/);
   assert.ok((await page.locator('#c4FinalPreview').innerText()).includes('ج.م'));
   assert.deepEqual(actions, ['status'], 'the disabled checkout must not create any remote order');
+  const pwaReady = await page.evaluate(() => Promise.race([navigator.serviceWorker.ready.then(() => true), new Promise(resolve => setTimeout(() => resolve(false), 8000))]));
+  assert.equal(pwaReady, true, 'the local offline app-shell service worker must install');
   assert.deepEqual(pageErrors, [], 'customer page must not throw browser JavaScript errors');
   console.log('PASS: customer portal opens on a mobile viewport');
   console.log('PASS: online order status comes from the server');
