@@ -85,10 +85,10 @@ try {
   await page.waitForTimeout(1200);
   const diagnostic = await page.evaluate(() => ({ portalClass: document.querySelector('#customerPortal')?.className, status: document.querySelector('#c4OnlineStatus')?.textContent, button: document.querySelector('#c4OrderForm button[type=submit]')?.disabled }));
   assert.ok(diagnostic.portalClass?.includes('open'), JSON.stringify({ diagnostic, pageErrors, consoleLog, requestLog, actions }));
-  await page.waitForFunction(() => document.querySelector('#c4OnlineStatus')?.textContent.includes('متوقفة مؤقتًا'), { timeout: 12000 }).catch(() => { throw new Error(JSON.stringify({ diagnostic, pageErrors, consoleLog, requestLog, actions })); });
+  await page.waitForFunction(() => document.querySelector('#c4OnlineStatus')?.textContent.includes('متوقف مؤقتًا'), { timeout: 12000 }).catch(() => { throw new Error(JSON.stringify({ diagnostic, pageErrors, consoleLog, requestLog, actions })); });
   const submit = page.locator('#c4OrderForm button[type="submit"]');
   assert.equal(await submit.isDisabled(), true, 'checkout must remain disabled while the backend gate is off');
-  assert.match(await page.locator('#c4OnlineStatus').innerText(), /متوقفة مؤقتًا/);
+  assert.match(await page.locator('#c4OnlineStatus').innerText(), /متوقف مؤقتًا/);
   assert.match(await page.locator('#c4FinalPreview').innerText(), /ج\\.م/);
   assert.deepEqual(actions, ['status'], 'the disabled checkout must not create any remote order');
   assert.deepEqual(pageErrors, [], 'customer page must not throw browser JavaScript errors');
