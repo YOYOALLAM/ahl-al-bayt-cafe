@@ -42,3 +42,5 @@ jobs:
 
       - name: Run POS management browser smoke test
         run: node tests/browser/management-suite-preview.mjs
+      - name: Run customer online-order browser smoke test
+        run: node tests/browser/online-orders-customer.mjs

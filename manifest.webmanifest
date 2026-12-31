@@ -1,0 +1,20 @@
+{
+  "name": "AHL AL-BAYT CAFE",
+  "short_name": "AHL AL-BAYT",
+  "description": "منصة أهل البيت لإدارة الكافيه والطلبات",
+  "lang": "ar",
+  "dir": "rtl",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#142F3B",
+  "theme_color": "#244D63",
+  "icons": [
+    {
+      "src": "./assets/ahl-al-bayt-logo.png",
+      "sizes": "any",
+      "type": "image/png",
+      "purpose": "any"
+    }
+  ]
+}
