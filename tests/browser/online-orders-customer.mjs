@@ -89,7 +89,7 @@ try {
   const submit = page.locator('#c4OrderForm button[type="submit"]');
   assert.equal(await submit.isDisabled(), true, 'checkout must remain disabled while the backend gate is off');
   assert.match(await page.locator('#c4OnlineStatus').innerText(), /متوقف مؤقتًا/);
-  assert.match(await page.locator('#c4FinalPreview').innerText(), /ج\\.م/);
+  assert.ok((await page.locator('#c4FinalPreview').innerText()).includes('ج.م'));
   assert.deepEqual(actions, ['status'], 'the disabled checkout must not create any remote order');
   assert.deepEqual(pageErrors, [], 'customer page must not throw browser JavaScript errors');
   console.log('PASS: customer portal opens on a mobile viewport');
