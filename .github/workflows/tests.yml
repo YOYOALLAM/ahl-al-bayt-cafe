@@ -3,10 +3,12 @@ name: AHL AL-BAYT CAFE - Tests
 on:
   push:
     branches:
-      - integration/phases-5-6-7
+      - 'integration/**'
+      - main
   pull_request:
     branches:
-      - integration/phases-5-6-7
+      - main
+      - 'integration/**'
   workflow_dispatch:
 
 permissions:
@@ -15,7 +17,7 @@ permissions:
 jobs:
   test:
     name: Syntax Check and Automated Tests
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
 
     steps:
       - name: Get repository files
@@ -31,3 +33,12 @@ jobs:
 
       - name: Run automated tests
         run: npm test
+
+      - name: Install Playwright for browser smoke test
+        run: npm install --no-save --package-lock=false playwright@1.56.1
+
+      - name: Install Chromium
+        run: npx playwright install --with-deps chromium
+
+      - name: Run POS management browser smoke test
+        run: node tests/browser/management-suite-preview.mjs

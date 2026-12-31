@@ -4030,5 +4030,84 @@ renderFinance14();
 })();
 </script>
 
+
+<script id="v110-management-suite-integration">
+(() => {
+  'use strict';
+  let preview = null;
+  let loading = null;
+
+  async function refreshManagementSuitePreview() {
+    if (typeof authIsManager !== 'function' || !authIsManager()) {
+      preview?.hide();
+      return null;
+    }
+    if (!preview) {
+      if (!loading) {
+        loading = import('./src/management-suite-ui.mjs')
+          .then((module) => {
+            preview = module.mountManagementSuitePreview({
+              root: document.getElementById('management'),
+              getPosState: () => state,
+              getGovernance: () => ({
+                branches: [
+                  { code: 'KAFR_EL_ARAB', name: 'كفر العرب', city: 'مصر' },
+                  { code: 'EL_SHOROUK_2', name: 'الشروق 2', city: 'مصر' }
+                ],
+                memberships: Array.isArray(cloudMemberships)
+                  ? cloudMemberships.map((m) => ({
+                      role: m.role,
+                      active: m.active !== false,
+                      branch_code: m.branch_code,
+                      branchCode: m.branchCode
+                    }))
+                  : [],
+                syncRecords: [],
+                syncHealth: {},
+                backupRestoreVerified: false,
+                securityReviewed: false
+              }),
+              canView: () => typeof authIsManager === 'function' && authIsManager()
+            });
+            loading = null;
+            return preview;
+          })
+          .catch((error) => {
+            loading = null;
+            console.error('Management suite preview failed to load:', error);
+            return null;
+          });
+      }
+      await loading;
+    }
+    try {
+      return preview?.refresh() ?? null;
+    } catch (error) {
+      console.error('Management suite preview failed:', error);
+      return null;
+    }
+  }
+
+  const previousShowPage = window.showPage;
+  if (typeof previousShowPage === 'function') {
+    window.showPage = function(id) {
+      const result = previousShowPage.apply(this, arguments);
+      if (id === 'management') void refreshManagementSuitePreview();
+      return result;
+    };
+  }
+
+  const previousLogout = window.logoutUser;
+  if (typeof previousLogout === 'function') {
+    window.logoutUser = function() {
+      preview?.hide();
+      return previousLogout.apply(this, arguments);
+    };
+  }
+
+  window.ahlManagementSuitePreviewRefresh = refreshManagementSuitePreview;
+})();
+</script>
+
 </body>
 </html>

@@ -1,0 +1,155 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#101827">
+  <title>AHL AL-BAYT CAFE — معاينة لوحة الإدارة</title>
+  <style>
+    *{box-sizing:border-box}
+    body{margin:0;min-height:100vh;background:#101827;color:#f6f0e5;font-family:Tahoma,Arial,sans-serif}
+    .top{max-width:1100px;margin:auto;padding:22px 16px 12px}
+    .brand{display:flex;align-items:center;gap:10px;color:#f2d391;font-weight:700;font-size:17px}
+    .brand-mark{display:grid;place-items:center;width:38px;height:38px;border:1px solid #b38a4b;border-radius:12px;background:#1b2636}
+    .notice{margin-top:16px;padding:13px 14px;border:1px solid #b38a4b88;border-radius:13px;background:#1b2636;color:#f2d391;font-size:13px;line-height:1.9}
+    .notice strong{display:block;color:#fff;margin-bottom:3px}
+    main{max-width:1100px;margin:auto;padding:0 16px 32px}
+    #management{padding:14px;border:1px solid #b38a4b55;border-radius:16px;background:#141f2e}
+    .loading{padding:22px;text-align:center;color:#c7b99f}
+    .footer{max-width:1100px;margin:12px auto 0;padding:0 16px 28px;color:#aeb8c6;font-size:11px;line-height:1.8}
+    @media(max-width:560px){.top{padding-top:14px}.brand{font-size:15px}#management{padding:10px}}
+  </style>
+</head>
+<body>
+  <header class="top">
+    <div class="brand"><span class="brand-mark">☕</span><span>AHL AL-BAYT CAFE</span></div>
+    <div class="notice">
+      <strong>نسخة معاينة منفصلة — بيانات تجريبية فقط</strong>
+      هذه الصفحة تعرض واجهة منظومة الإدارة باستخدام بيانات وهمية. لا تسجّل دخولًا، ولا تتصل بـ Supabase، ولا تقرأ أو تعدّل بيانات الكافيه الحقيقية.
+    </div>
+  </header>
+  <main>
+    <section id="management">
+      <div class="loading" id="loading">جارٍ تحميل معاينة لوحة الإدارة...</div>
+    </section>
+  </main>
+  <div class="footer">
+    Release 1.1.0 · Preview build · للعرض واختبار التصميم على الهاتف فقط.
+    الأرقام والفواتير والعملاء المعروضون أمثلة مصطنعة وليست بيانات تشغيل.
+  </div>
+  <script type="module">
+    import { mountManagementSuitePreview } from '../src/management-suite-ui.mjs';
+
+    const now = new Date();
+    const iso = (daysAgo, hour = 10) => {
+      const date = new Date(now);
+      date.setDate(date.getDate() - daysAgo);
+      date.setHours(hour, 0, 0, 0);
+      return date.toISOString();
+    };
+
+    const state = {
+      customers: [
+        {
+          id: 'DEMO-CUSTOMER-001',
+          name: 'عميل تجريبي أول',
+          phone: '01000000001',
+          branch: 'KAFR_EL_ARAB',
+          marketingOptIn: true,
+          createdAt: iso(8),
+        },
+        {
+          id: 'DEMO-CUSTOMER-002',
+          name: 'عميل تجريبي ثانٍ',
+          phone: '01000000002',
+          branch: 'EL_SHOROUK_2',
+          marketingOptIn: true,
+          marketingConsentHistory: [{
+            id: 'DEMO-CONSENT-001',
+            action: 'granted',
+            at: iso(3),
+            source: 'in_person',
+            actor: 'DEMO-OWNER',
+          }],
+          createdAt: iso(3),
+        },
+        {
+          id: 'DEMO-CUSTOMER-003',
+          name: 'عميل تجريبي ثالث',
+          phone: '01000000003',
+          branch: 'KAFR_EL_ARAB',
+          marketingOptIn: false,
+          createdAt: iso(1),
+        },
+      ],
+      invoices: [
+        {
+          id: 'DEMO-INV-001', branch: 'KAFR_EL_ARAB', createdAt: iso(1, 10),
+          subtotal: 150, discount: 10, service: 7, tax: 7, total: 154,
+          paidAmount: 154, paymentStatus: 'paid', payment: 'cash',
+          items: [{ id: 'turkish-coffee', name: 'قهوة تركي', qty: 3, price: 50, line: 150 }],
+        },
+        {
+          id: 'DEMO-INV-002', branch: 'EL_SHOROUK_2', createdAt: iso(1, 12),
+          subtotal: 135, discount: 0, service: 7, tax: 7, total: 149,
+          paidAmount: 149, paymentStatus: 'paid', payment: 'card',
+          items: [{ id: 'cappuccino', name: 'كابتشينو', qty: 3, price: 45, line: 135 }],
+        },
+        {
+          id: 'DEMO-INV-003', branch: 'KAFR_EL_ARAB', createdAt: iso(0, 11),
+          subtotal: 110, discount: 0, service: 5, tax: 5, total: 120,
+          paidAmount: 120, paymentStatus: 'paid', payment: 'cash',
+          items: [{ id: 'mocha', name: 'موكا', qty: 2, price: 55, line: 110 }],
+        },
+      ],
+      inventory: [
+        { id: 'DEMO-STOCK-001', branch: 'KAFR_EL_ARAB', name: 'بن', qty: 3, min: 5, unit: 'كجم' },
+        { id: 'DEMO-STOCK-002', branch: 'EL_SHOROUK_2', name: 'شاي', qty: 0, min: 4, unit: 'علبة' },
+      ],
+      moves: [],
+      payroll: [
+        { id: 'DEMO-PAY-001', branch: 'KAFR_EL_ARAB', net: 4200 },
+        { id: 'DEMO-PAY-002', branch: 'EL_SHOROUK_2', net: 3900 },
+      ],
+      employees: [],
+      customerQualityCases: [
+        { id: 'DEMO-QC-001', branch: 'KAFR_EL_ARAB', status: 'open', type: 'service' },
+        { id: 'DEMO-QC-002', branch: 'EL_SHOROUK_2', status: 'investigating', type: 'product_quality' },
+      ],
+      marketingCampaignDrafts: [
+        { id: 'DEMO-CAMPAIGN-001', status: 'draft_only', channel: 'WhatsApp' },
+      ],
+    };
+
+    const governance = {
+      branches: [
+        { code: 'KAFR_EL_ARAB', name: 'كفر العرب' },
+        { code: 'EL_SHOROUK_2', name: 'الشروق 2' },
+      ],
+      memberships: [
+        { role: 'owner', branch_code: 'KAFR_EL_ARAB', active: true },
+        { role: 'branch_manager', branch_code: 'EL_SHOROUK_2', active: true },
+      ],
+      syncRecords: [],
+      syncHealth: {},
+      backupRestoreVerified: false,
+      securityReviewed: false,
+    };
+
+    try {
+      const root = document.getElementById('management');
+      const preview = mountManagementSuitePreview({
+        root,
+        getPosState: () => state,
+        getGovernance: () => governance,
+        canView: () => true,
+      });
+      preview.refresh();
+      document.getElementById('loading')?.remove();
+    } catch (error) {
+      document.getElementById('loading').textContent = 'تعذر تحميل المعاينة. افتح الصفحة مرة أخرى بعد التأكد من اتصال الإنترنت.';
+      console.error('Preview error:', error);
+    }
+  </script>
+</body>
+</html>
