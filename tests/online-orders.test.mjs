@@ -73,3 +73,21 @@ test("surfaces the API 423 message and does not pretend the order succeeded", as
     return true;
   });
 });
+
+import { readFileSync } from "node:fs";
+const posSource = readFileSync(new URL("../pos.html", import.meta.url), "utf8");
+const websiteSource = readFileSync(new URL("../index.html", import.meta.url), "utf8");
+
+test("POS cloud memberships include identity fields required by manager messaging", () => {
+  assert.match(posSource, /select\('branch_code,role,active,employee_key,display_name'\)/);
+});
+test("online orders have an authenticated kitchen-side queue", () => {
+  assert.match(posSource, /ahl-online-orders-kitchen-bridge/);
+  assert.match(posSource, /action:'staff_list'/);
+  assert.match(posSource, /action:'send_to_pos'/);
+});
+test("customer orders use the secure server API instead of a local demo order", () => {
+  assert.match(websiteSource, /createOnlineOrdersClient/);
+  assert.match(websiteSource, /await client\.create\(payload\)/);
+  assert.doesNotMatch(websiteSource, /تم إنشاء طلب تجريبي وإرساله إلى مركز التشغيل/);
+});
