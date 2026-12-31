@@ -15,10 +15,10 @@ const PAYMENT_METHODS = Object.freeze({
 });
 
 export function normalizeEgyptianPhone(value) {
-  let phone = String(value ?? "").replace(/\\D/g, "");
+  let phone = String(value ?? "").replace(/\D/g, "");
   if (phone.startsWith("0020")) phone = phone.slice(2);
   if (phone.startsWith("20")) return phone;
-  if (/^01[0125]\\d{8}$/.test(phone)) return "2" + phone;
+  if (/^01[0125]\d{8}$/.test(phone)) return "2" + phone;
   return phone;
 }
 
@@ -41,7 +41,7 @@ export function buildOnlineOrderPayload({ branch, customerName, phone, note = ""
   const name = String(customerName ?? "").trim();
   if (name.length < 2 || name.length > 80) throw new TypeError("راجع اسم العميل.");
   const normalizedPhone = normalizeEgyptianPhone(phone);
-  if (!/^201[0125]\\d{8}$/.test(normalizedPhone)) throw new TypeError("أدخل رقم موبايل مصري صحيحًا.");
+  if (!/^201[0125]\d{8}$/.test(normalizedPhone)) throw new TypeError("أدخل رقم موبايل مصري صحيحًا.");
   if (!Array.isArray(cart) || cart.length < 1) throw new TypeError("السلة فارغة.");
   if (typeof idempotencyKey !== "string" || !/^[a-f0-9-]{32,36}$/i.test(idempotencyKey)) {
     throw new TypeError("مفتاح تأكيد الطلب غير صالح.");
@@ -75,11 +75,11 @@ export function buildOnlineOrderPayload({ branch, customerName, phone, note = ""
 }
 
 export function createOnlineOrdersClient({ baseUrl, publishableKey, fetchImpl = globalThis.fetch }) {
-  if (!/^https:\\/\\//.test(String(baseUrl || "")) || !String(publishableKey || "").startsWith("sb_publishable_")) {
+  if (!/^https:\/\//.test(String(baseUrl || "")) || !String(publishableKey || "").startsWith("sb_publishable_")) {
     throw new TypeError("إعداد الاتصال العام غير صالح.");
   }
   if (typeof fetchImpl !== "function") throw new TypeError("Fetch implementation is unavailable.");
-  const endpoint = String(baseUrl).replace(/\\/$/, "") + "/functions/v1/cafe-web-orders";
+  const endpoint = String(baseUrl).replace(/\/$/, "") + "/functions/v1/cafe-web-orders";
 
   async function request(body) {
     const response = await fetchImpl(endpoint, {
