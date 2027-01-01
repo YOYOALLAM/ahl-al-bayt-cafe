@@ -93,18 +93,29 @@ async function create(b:any){
 }
 async function track(b:any){
  const no=String(b.order_no||"").trim(),token=String(b.tracking_token||"").trim();if(!/^WEB-(KA|SH)-[0-9]{6}$/.test(no)||token.length<20||token.length>100)return res({ok:false,error:"رقم الطلب أو رمز التتبع غير صحيح."},400);
- const q=new URLSearchParams({select:"id,branch_code,order_no,items,subtotal,service_amount,tax_amount,total,payment_method,status,created_at,events",org_id:"eq."+ORG,order_no:"eq."+no,tracking_token_hash:"eq."+await hash(token),limit:"1"});
+ const q=new URLSearchParams({select:"id,branch_code,order_no,items,subtotal,service_amount,tax_amount,total,order_type,delivery_zone_id,delivery_fee,payment_method,status,created_at,events",org_id:"eq."+ORG,order_no:"eq."+no,tracking_token_hash:"eq."+await hash(token),limit:"1"});
  const a=await admin("/rest/v1/cafe_web_orders?"+q),o=Array.isArray(a)?a[0]:null;if(!o)return res({ok:false,error:"لم نعثر على طلب مطابق."},404);
- const inv=await invoiceFor(o);let status=o.status,label=o.status==="cancelled"?"تم إلغاء الطلب":o.status==="collected"?"تم استلام الطلب — شكرًا لزيارتك":o.status==="sent_to_pos"?"تم إرسال طلبك للكاشير لتجهيزه":"تم استلام طلبك — بانتظار تأكيد الكاشير";
- if(inv){const k=String(inv.payload?.kitchenStatus||"جديد");if(k==="قيد التحضير"){status="preparing";label="طلبك قيد التحضير"}else if(k==="جاهز"){status="ready";label="طلبك جاهز للاستلام من الفرع"}else if(k==="تم التسليم"){status="ready";label="تم تسليم الطلب من المطبخ"}}
- return res({ok:true,order_no:o.order_no,branch_code:o.branch_code,branch_name:branchName(o.branch_code),items:o.items,subtotal:Number(o.subtotal),service_amount:Number(o.service_amount),tax_amount:Number(o.tax_amount),total:Number(o.total),status,status_label:label,created_at:o.created_at,events:o.events||[]})
+ const inv=await invoiceFor(o);let status=o.status,label=o.status==="cancelled"?"تم إلغاء الطلب":o.status==="collected"?"تم استلام الطلب — شكرًا لزيارتك":o.status==="sent_to_pos"?(o.order_type==="delivery"?"تم إرسال طلب التوصيل إلى الفرع":"تم إرسال طلبك للكاشير لتجهيزه"):"تم استلام طلبك — بانتظار تأكيد الفرع";
+ if(inv){
+  const k=String(inv.payload?.kitchenStatus||"جديد"),deliveryStatus=String(inv.payload?.deliveryStatus||"");
+  if(o.order_type==="delivery"&&deliveryStatus==="تم تعيين مندوب"){status="assigned";label="تم تعيين مندوب لطلبك"}
+  else if(o.order_type==="delivery"&&deliveryStatus==="استلم المندوب الطلب"){status="assigned";label="استلم المندوب طلبك"}
+  else if(o.order_type==="delivery"&&deliveryStatus==="قيد التوصيل"){status="out_for_delivery";label="طلبك في الطريق"}
+  else if(o.order_type==="delivery"&&deliveryStatus==="تم التسليم"){status="delivered";label="تم توصيل طلبك بنجاح"}
+  else if(o.order_type==="delivery"&&deliveryStatus==="تعذر التسليم"){status="delivery_issue";label="تعذر تسليم الطلب؛ الفرع يتابع الحالة"}
+  else if(o.order_type==="delivery"&&deliveryStatus==="عاد للفرع"){status="returned";label="عاد الطلب إلى الفرع؛ يرجى التواصل مع الفرع"}
+  else if(k==="قيد التحضير"){status="preparing";label="طلبك قيد التحضير"}
+  else if(k==="جاهز"){status="ready";label=o.order_type==="delivery"?"تم تجهيز طلبك؛ جاري إسناده للمندوب":"طلبك جاهز للاستلام من الفرع"}
+  else if(k==="تم التسليم"){status="delivered";label=o.order_type==="delivery"?"تم توصيل طلبك بنجاح":"تم تسليم الطلب من المطبخ"}
+ }
+ return res({ok:true,order_no:o.order_no,branch_code:o.branch_code,branch_name:branchName(o.branch_code),order_type:o.order_type||"pickup",delivery_zone_id:o.delivery_zone_id||null,delivery_fee:Number(o.delivery_fee||0),items:o.items,subtotal:Number(o.subtotal),service_amount:Number(o.service_amount),tax_amount:Number(o.tax_amount),total:Number(o.total),status,status_label:label,created_at:o.created_at,events:o.events||[]})
 }
 async function listStaff(req:Request,b:any){
  const u=await identity(req),ms=await memberships(u.id),m=ms.find(x=>x.role==="owner")||ms.find(x=>["manager","cashier","kitchen"].includes(x.role));if(!m)return res({ok:false,error:"هذه الشاشة متاحة للمالك والكاشير والمطبخ فقط."},403);
  const filter=String(b.branch_code||""),branches=m.role==="owner"&&m.branch_code==="*"?(filter?[filter]:["KAFR_EL_ARAB","EL_SHOROUK_2"]):[m.branch_code];if(branches.some(x=>!["KAFR_EL_ARAB","EL_SHOROUK_2"].includes(x)))return res({ok:false,error:"فرع غير صحيح."},400);
- let all:any[]=[];for(const branch of branches){if(m.role!=="owner"&&!memberFor(ms,branch))continue;const q=new URLSearchParams({select:"id,branch_code,order_no,customer_name,phone,note,items,subtotal,service_amount,tax_amount,total,payment_method,status,created_at,sent_to_pos_at",org_id:"eq."+ORG,branch_code:"eq."+branch,order:"created_at.desc",limit:"100"});const a=await admin("/rest/v1/cafe_web_orders?"+q);if(Array.isArray(a))all.push(...a)}
+ let all:any[]=[];for(const branch of branches){if(m.role!=="owner"&&!memberFor(ms,branch))continue;const q=new URLSearchParams({select:"id,branch_code,order_no,customer_name,phone,note,items,subtotal,service_amount,tax_amount,total,order_type,delivery_zone_id,delivery_address,delivery_fee,delivery_latitude,delivery_longitude,payment_method,status,created_at,sent_to_pos_at",org_id:"eq."+ORG,branch_code:"eq."+branch,order:"created_at.desc",limit:"100"});const a=await admin("/rest/v1/cafe_web_orders?"+q);if(Array.isArray(a))all.push(...a)}
  all.sort((a,b)=>String(b.created_at).localeCompare(String(a.created_at)));
- return res({ok:true,role:m.role,branches,orders:all.slice(0,100).map(o=>({...o,phone:m.role==="kitchen"?"":o.phone,branch_name:branchName(o.branch_code)}))})
+ return res({ok:true,role:m.role,branches,orders:all.slice(0,100).map(o=>({...o,phone:m.role==="kitchen"?"":o.phone,delivery_address:m.role==="kitchen"?"":o.delivery_address,delivery_latitude:m.role==="kitchen"?null:o.delivery_latitude,delivery_longitude:m.role==="kitchen"?null:o.delivery_longitude,delivery_fee:m.role==="kitchen"?null:Number(o.delivery_fee||0),branch_name:branchName(o.branch_code)}))})
 }
 async function staffAction(req:Request,b:any){
  const u=await identity(req),ms=await memberships(u.id),id=String(b.order_id||"");if(!/^[0-9a-f-]{36}$/i.test(id))return res({ok:false,error:"رقم الطلب غير صالح."},400);
@@ -114,7 +125,7 @@ async function staffAction(req:Request,b:any){
   if(!["owner","manager","cashier"].includes(m.role))return res({ok:false,error:"الإرسال إلى الكاشير غير مسموح لهذا الدور."},403);
   if(o.status==="sent_to_pos")return res({ok:true,already_sent:true,order_no:o.order_no});
   if(o.status!=="pending")return res({ok:false,error:"الطلب لم يعد منتظرًا."},409);
-  const payload={id:o.order_no,createdAt:o.created_at,updatedAt:new Date().toISOString(),branch:branchName(o.branch_code),customer:o.customer_name,phone:o.phone,payment:"عند الاستلام",orderType:"تيك أواي",tableId:"",kitchenStatus:"جديد",deliveryAddress:"",deliveryFee:0,deliveryRider:"",couponCode:"",appliedCoupon:null,discount:0,note:("طلب موقع إلكتروني "+o.order_no+". "+String(o.note||"")).slice(0,480),items:o.items,estimatedTotal:Number(o.total)};
+  const payload={id:o.order_no,createdAt:o.created_at,updatedAt:new Date().toISOString(),branch:branchName(o.branch_code),customer:o.customer_name,phone:o.phone,payment:o.order_type==="delivery"?"نقدًا عند التوصيل":"عند الاستلام",orderType:o.order_type==="delivery"?"توصيل":"تيك أواي",tableId:"",kitchenStatus:"جديد",deliveryAddress:o.delivery_address||"",deliveryFee:Number(o.delivery_fee||0),deliveryZoneId:o.delivery_zone_id||"",deliveryLatitude:o.delivery_latitude??null,deliveryLongitude:o.delivery_longitude??null,deliveryRider:"",couponCode:"",appliedCoupon:null,discount:0,note:("طلب موقع إلكتروني "+o.order_no+". "+String(o.note||"")).slice(0,480),items:o.items,estimatedTotal:Number(o.total)};
   const row={org_id:ORG,branch_code:o.branch_code,entity:"heldOrders",record_key:o.order_no,payload,deleted:false,updated_by:u.id,updated_at:new Date().toISOString()};
   const q=new URLSearchParams({on_conflict:"org_id,branch_code,entity,record_key"});
   const r=await fetch(BASE+"/rest/v1/cafe_sync_records?"+q,{method:"POST",headers:{apikey:PUB,Authorization:"Bearer "+u.token,"Content-Type":"application/json",Prefer:"resolution=ignore-duplicates,return=representation"},body:JSON.stringify(row)});
@@ -130,6 +141,7 @@ async function staffAction(req:Request,b:any){
   if(m.role!=="owner")return res({ok:false,error:"إغلاق الطلب متاح لحساب المالك فقط."},403);if(o.status!=="sent_to_pos")return res({ok:false,error:"يجب إرسال الطلب إلى POS أولًا."},409);
   const inv=await invoiceFor(o),k=String(inv?.payload?.kitchenStatus||""),total=Number(inv?.payload?.total||0),paid=Number(inv?.payload?.paidAmount??inv?.payload?.paid??(inv?.payload?.paymentStatus==="unpaid"?0:total));
   if(!inv||!["جاهز","تم التسليم"].includes(k))return res({ok:false,error:"لا يمكن إغلاق الطلب قبل ظهوره جاهزًا في شاشة المطبخ."},409);
+  if(o.order_type==="delivery"&&String(inv.payload?.deliveryStatus||"")!=="تم التسليم")return res({ok:false,error:"يجب تأكيد تسليم المندوب للطلب قبل إغلاقه."},409);
   if(inv.payload?.paymentStatus!=="paid"||paid+0.004<total)return res({ok:false,error:"الطلب جاهز، لكن يجب تسجيل التحصيل بالكامل في POS أولًا."},409);
   await changeOrder(o,{status:"collected",collected_at:new Date().toISOString()},"sent_to_pos",m.display_name||m.role);return res({ok:true,order_no:o.order_no})
  }
@@ -141,6 +153,6 @@ Deno.serve(async(req:Request)=>{
  if(!BASE||!PUB||!SECRET)return res({ok:false,error:"Server configuration is incomplete"},503);
  if(req.headers.get("apikey")!==PUB)return res({ok:false,error:"Unauthorized"},401);
  let b:any;try{b=await req.json()}catch{return res({ok:false,error:"Invalid JSON"},400)}
- try{const a=String(b?.action||"");if(a==="status")return await orderServiceStatus();if(a==="create")return await create(b);if(a==="track")return await track(b);if(a==="staff_list")return await listStaff(req,b);if(["send_to_pos","cancel","collect"].includes(a))return await staffAction(req,b);return res({ok:false,error:"Unknown action"},400)}
+ try{const a=String(b?.action||"");if(a==="status")return await orderServiceStatus(b);if(a==="create")return await create(b);if(a==="track")return await track(b);if(a==="staff_list")return await listStaff(req,b);if(["send_to_pos","cancel","collect"].includes(a))return await staffAction(req,b);return res({ok:false,error:"Unknown action"},400)}
  catch(e){const m=e instanceof Error?e.message:"Unexpected error";console.error("cafe-web-orders",m);return res({ok:false,error:m.slice(0,220)},/جلسة الموظف|دخول الموظف|هوية الموظف|عضوية نشطة|صلاحية لهذا الفرع/.test(m)?403:500)}
 });
