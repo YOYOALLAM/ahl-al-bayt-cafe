@@ -79,7 +79,8 @@ try {
   await page.waitForFunction(() => document.querySelector('#advisorDeepStatus')?.textContent.includes('تم التحليل'), null, { timeout: 20000 });
   assert.equal(await page.locator('#advisorBranchScope').inputValue(), 'KAFR_EL_ARAB');
   assert.equal(await page.locator('#advisorBranchScope').isDisabled(), true);
-  const stats = await page.locator('#advisorDeepStats').innerText();
+  const normalizeDigits = value => value.replace(/[٠-٩]/g, digit => String('٠١٢٣٤٥٦٧٨٩'.indexOf(digit)));
+  const stats = normalizeDigits(await page.locator('#advisorDeepStats').innerText());
   assert.match(stats, /100/);
   assert.doesNotMatch(stats, /999/, 'manager analytics must not reveal the other branch sales');
   assert.match(stats, /0%/, 'manager analytics must not expose owner-only cost coverage');
@@ -89,7 +90,7 @@ try {
   await page.waitForFunction(() => document.querySelector('#advisorDeepAnswer')?.textContent.includes('مقيّد بفرع'), null, { timeout: 10000 });
   const answer = await page.locator('#advisorDeepAnswer').innerText();
   assert.match(answer, /مقيّد بفرع/);
-  assert.doesNotMatch(answer, /999|صنف فرع آخر/);
+  assert.doesNotMatch(normalizeDigits(answer), /999|صنف فرع آخر/);
 
   await page.setViewportSize({ width: 390, height: 844 });
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 1), false, 'POS advisor must fit a phone viewport');
