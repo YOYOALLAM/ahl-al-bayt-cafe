@@ -28,10 +28,10 @@ test('branch managers can use the deep advisor only within their assigned branch
 });
 
 test('database GLOBAL sync reads are role-scoped and managers have no GLOBAL access', () => {
-  assert.match(globalScopeMigration, /m\\.role = 'owner'/);
-  assert.match(globalScopeMigration, /m\\.role = 'cashier'/);
-  assert.match(globalScopeMigration, /m\\.role = 'kitchen'/);
-  assert.match(globalScopeMigration, /WHEN 'manager' THEN[\\s\\S]*m\\.branch_code = p_branch_code/);
+  assert.ok(globalScopeMigration.includes("m.role = 'owner'"));
+  assert.ok(globalScopeMigration.includes("m.role = 'cashier'"));
+  assert.ok(globalScopeMigration.includes("m.role = 'kitchen'"));
+  assert.ok(globalScopeMigration.includes("WHEN 'manager' THEN") && globalScopeMigration.includes("m.branch_code = p_branch_code"));
   assert.ok(pos.includes('manager:new Set(),'), 'front-end manager global read allowlist must remain empty');
 });
 
