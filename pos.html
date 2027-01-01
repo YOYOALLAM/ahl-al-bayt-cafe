@@ -933,6 +933,15 @@ tbody tr:last-child td{border-bottom:0}
   <div class="panel"><h4>طرق الدفع</h4><div id="advisorDeepPayments" class="bar-list"></div></div>
   <div class="panel"><h4>أنواع الطلبات والتوقع</h4><div id="advisorDeepOrders" class="bar-list"></div><div id="advisorDeepForecast" class="notice" style="margin-top:10px"></div></div>
  </div>
+ <div class="grid two" style="margin-top:14px">
+  <div class="panel"><h4>المصروفات والمشتريات</h4><div id="advisorDeepExpenses" class="bar-list"></div><div id="advisorDeepPurchases" class="bar-list" style="margin-top:8px"></div></div>
+  <div class="panel"><h4>حركة الخزينة والصيانة</h4><div id="advisorDeepCash" class="bar-list"></div><div id="advisorDeepMaintenance" class="bar-list" style="margin-top:8px"></div></div>
+ </div>
+ <div class="grid two" style="margin-top:14px">
+  <div class="panel"><h4>الحجوزات</h4><div id="advisorDeepReservations" class="bar-list"></div></div>
+  <div class="panel"><h4>الحضور والورديات</h4><div id="advisorDeepAttendance" class="bar-list"></div></div>
+ </div>
+ <div class="panel" style="margin-top:14px"><h4>جودة البيانات وتغطية السجلات</h4><div id="advisorDeepDataQuality" class="bar-list"></div></div>
  <div class="panel" style="margin-top:14px">
   <h4>اسأل المساعد عن بيانات التشغيل</h4>
   <div class="field"><label>اكتب سؤالك</label><textarea class="control" id="advisorDeepQuestion" rows="3" placeholder="مثال: ما المبالغ المستحقة؟ ما ساعات الذروة؟ ماذا أفعل اليوم؟"></textarea></div>
@@ -4315,6 +4324,35 @@ renderFinance14();
   renderRows('advisorDeepPayments',analytics.paymentMix.map(x=>({label:x.label,value:x.invoices+' فاتورة · '+money(x.netSales)})));
   const orderRows=analytics.orderTypes.map(x=>({label:x.label,value:x.invoices+' فاتورة · '+money(x.netSales)}));
   renderRows('advisorDeepOrders',orderRows,'لا توجد أنواع طلبات مسجلة.');
+  renderRows('advisorDeepExpenses',[
+   {label:'المصروفات التشغيلية',value:money(k.operatingExpenses)+' · '+q.expenseRows+' سجل'},
+   ...analytics.operations.expensesByCategory.slice(0,5).map(x=>({label:x.label,value:money(x.amount)+' · '+x.count+' سجل'})),
+  ]);
+  renderRows('advisorDeepPurchases',[
+   {label:'المشتريات المسجلة',value:money(k.purchaseSpend)+' · '+q.purchaseRows+' سجل'},
+   ...analytics.operations.purchasesByCategory.slice(0,5).map(x=>({label:x.label,value:money(x.amount)+' · '+x.count+' سجل'})),
+  ]);
+  renderRows('advisorDeepCash',[
+   {label:'إيداعات',value:money(k.cashIn)},
+   {label:'سحوبات',value:money(k.cashOut)},
+   {label:'صافي حركة الخزينة',value:money(k.cashNet)+' · ليس رصيدًا نهائيًا'},
+   {label:'حركات غير مصنفة',value:analytics.operations.cashMovements.unclassified},
+   {label:'فروق الورديات',value:money(k.cashVariance)},
+  ]);
+  renderRows('advisorDeepMaintenance',[
+   {label:'تذاكر مفتوحة',value:analytics.operations.maintenance.open},
+   {label:'تكلفة فعلية مسجلة',value:money(analytics.operations.maintenance.actualCost)},
+   {label:'متبقي معروف',value:money(analytics.operations.maintenance.outstanding)},
+  ]);
+  renderRows('advisorDeepReservations',Object.entries(analytics.operations.reservations).map(([label,value])=>({label,value})));
+  renderRows('advisorDeepAttendance',[
+   {label:'سجلات الحضور',value:q.attendanceRows},
+   {label:'ساعات مكتملة',value:k.attendanceHours+' ساعة'},
+   {label:'سجلات مفتوحة',value:k.openAttendanceRecords},
+   {label:'ورديات مفتوحة',value:k.openShifts},
+   {label:'ورديات مغلقة',value:analytics.operations.shifts.closed},
+  ]);
+  renderRows('advisorDeepDataQuality',Object.entries(q).map(([label,value])=>({label,value:value===null?'غير متاح ضمن نطاق الفرع':value})));
   $('advisorDeepForecast').textContent=analytics.forecast.eligible
    ?'التوقع متاح بدرجة ثقة '+(analytics.forecast.confidence==='medium'?'متوسطة':'منخفضة')+'؛ الأيام السبعة القادمة: '+analytics.forecast.days.map(x=>x.date+' '+money(x.expectedSales)).join(' · ')
    :'التوقع غير متاح: '+analytics.forecast.reason;
