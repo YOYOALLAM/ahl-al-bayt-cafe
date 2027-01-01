@@ -664,7 +664,7 @@ tbody tr:last-child td{border-bottom:0}
 <button data-page="coupons"><span class="ico">％</span>العروض والكوبونات</button>
 <button data-page="qrmenu"><span class="ico">▧</span>المنيو و QR</button>
 <button data-page="freeops"><span class="ico">✦</span>السلامة والتطوير المجاني</button>
-<button data-page="advisor"><span class="ico">✧</span>مستشار المبيعات</button>
+<button data-page="advisor"><span class="ico">✧</span>مستشار التشغيل الذكي</button>
 <button data-page="cloud"><span class="ico">☁</span>الربط والنسخ بين الفروع</button>
 <button data-page="settings"><span class="ico">⚙</span>الإعدادات والنسخ الاحتياطي</button>
 </nav>
@@ -908,9 +908,47 @@ tbody tr:last-child td{border-bottom:0}
 <div class="panel"><h4>معاينة المنيو الحالي</h4><div class="menu-public" id="publicMenuPreview"></div><button class="btn outline block" id="printPublicMenu" style="margin-top:12px">طباعة المنيو</button></div></div>
 </section>
 <section class="page" id="advisor">
-<div class="section-head"><div><div class="eyebrow">SMART BUSINESS INSIGHTS</div><h3>مستشار المبيعات الذكي</h3><p>تحليل تلقائي مبني على بيانات التطبيق لاستخراج تنبيهات وفرص تحسين.</p></div><button class="btn gold" id="refreshAdvice">إعادة التحليل</button></div>
+<div class="section-head"><div><div class="eyebrow">SMART BUSINESS INSIGHTS</div><h3>مستشار التشغيل والقرارات الذكي</h3><p>تحليل متعمق للمبيعات والتحصيل والمخزون والموظفين والورديات، مع توصيات تشغيلية قابلة للتفسير.</p></div><button class="btn gold" id="refreshAdvice">إعادة التحليل</button></div>
 <div class="notice warning">هذا محلل قواعد محلي وليس نموذج ذكاء اصطناعي متصلًا بالإنترنت. نتائجه تعتمد على اكتمال بيانات الفواتير والمخزون والوصفات.</div>
 <div class="grid stats" id="advisorStats"></div><div class="v4-grid" id="advisorCards"></div>
+<div class="panel" id="advisorDeepPanel" style="margin-top:16px">
+ <div class="section-head"><div><div class="eyebrow">DEEP OPERATIONS INTELLIGENCE</div><h3 style="margin:4px 0">المساعد التحليلي المتقدم</h3><p class="panel-sub">تحليل المبيعات والتحصيل والمخزون والورديات والخصومات وجودة البيانات، مع خطة متابعة مرتبة بالأولوية.</p></div><span class="pill">محلي · خصوصية أولًا</span></div>
+ <div class="notice">يحلل بيانات التطبيق محليًا دون إرسال بيانات العملاء إلى خدمة خارجية. النتائج مبنية على قواعد ومؤشرات قابلة للتفسير، ولا تدّعي أنها نموذج لغوي خارجي أو توقع مضمون.</div>
+ <div class="fields">
+  <div class="field"><label>نطاق الفرع</label><select class="control" id="advisorBranchScope"><option value="all">الفرعان</option><option value="KAFR_EL_ARAB">كفر العرب</option><option value="EL_SHOROUK_2">الشروق 2</option></select></div>
+  <div class="field"><label>من تاريخ</label><input class="control" id="advisorFrom" type="date"/></div>
+  <div class="field"><label>إلى تاريخ</label><input class="control" id="advisorTo" type="date"/></div>
+ </div>
+ <div class="toolbar"><button class="btn gold" id="advisorDeepRefresh" type="button">تشغيل التحليل العميق</button><button class="btn outline" id="advisorDeepExport" type="button">تصدير التقرير CSV</button><span class="panel-sub" id="advisorDeepStatus" role="status">لم يتم تشغيل التحليل بعد.</span></div>
+ <div class="grid stats" id="advisorDeepStats"></div>
+ <div class="grid two" style="margin-top:14px">
+  <div class="panel"><h4>خطة المتابعة حسب الأولوية</h4><div id="advisorDeepActions" class="v4-grid"></div></div>
+  <div class="panel"><h4>تنبيهات وملاحظات البيانات</h4><div id="advisorDeepInsights" class="v4-grid"></div></div>
+ </div>
+ <div class="grid two" style="margin-top:14px">
+  <div class="panel"><h4>الأصناف الأعلى حركة</h4><div id="advisorDeepProducts" class="bar-list"></div></div>
+  <div class="panel"><h4>ساعات الذروة</h4><div id="advisorDeepHours" class="bar-list"></div></div>
+ </div>
+ <div class="grid two" style="margin-top:14px">
+  <div class="panel"><h4>طرق الدفع</h4><div id="advisorDeepPayments" class="bar-list"></div></div>
+  <div class="panel"><h4>أنواع الطلبات والتوقع</h4><div id="advisorDeepOrders" class="bar-list"></div><div id="advisorDeepForecast" class="notice" style="margin-top:10px"></div></div>
+ </div>
+ <div class="grid two" style="margin-top:14px">
+  <div class="panel"><h4>المصروفات والمشتريات</h4><div id="advisorDeepExpenses" class="bar-list"></div><div id="advisorDeepPurchases" class="bar-list" style="margin-top:8px"></div></div>
+  <div class="panel"><h4>حركة الخزينة والصيانة</h4><div id="advisorDeepCash" class="bar-list"></div><div id="advisorDeepMaintenance" class="bar-list" style="margin-top:8px"></div></div>
+ </div>
+ <div class="grid two" style="margin-top:14px">
+  <div class="panel"><h4>الحجوزات</h4><div id="advisorDeepReservations" class="bar-list"></div></div>
+  <div class="panel"><h4>الحضور والورديات</h4><div id="advisorDeepAttendance" class="bar-list"></div></div>
+ </div>
+ <div class="panel" style="margin-top:14px"><h4>جودة البيانات وتغطية السجلات</h4><div id="advisorDeepDataQuality" class="bar-list"></div></div>
+ <div class="panel" style="margin-top:14px">
+  <h4>اسأل المساعد عن بيانات التشغيل</h4>
+  <div class="field"><label>اكتب سؤالك</label><textarea class="control" id="advisorDeepQuestion" rows="3" placeholder="مثال: ما المبالغ المستحقة؟ ما ساعات الذروة؟ ماذا أفعل اليوم؟"></textarea></div>
+  <div class="toolbar"><button class="btn gold" id="advisorDeepAsk" type="button">تحليل السؤال</button><button class="btn outline" type="button" data-deep-question="ماذا أفعل اليوم؟">أولويات اليوم</button><button class="btn outline" type="button" data-deep-question="ما المبالغ المستحقة؟">مراجعة التحصيل</button><button class="btn outline" type="button" data-deep-question="ما ساعات الذروة؟">ساعات الذروة</button></div>
+  <div id="advisorDeepAnswer" class="notice" style="margin-top:12px">شغّل التحليل أولًا، ثم اسأل عن المبيعات أو التحصيل أو الرواتب أو المخزون أو ساعات الذروة.</div>
+ </div>
+</div>
 </section>
 <section class="page" id="cloud">
 <div class="section-head"><div><div class="eyebrow">SECURE CLOUD · MULTI-BRANCH</div><h3>الربط السحابي والمزامنة الحية</h3><p>قاعدة بيانات مركزية، دخول حقيقي بالبريد وكلمة المرور، مزامنة محلية/سحابية، وتنبيه التغييرات بين الفرعين.</p></div><span class="pill" id="cloudStatusPill">غير متصل</span></div>
@@ -1509,7 +1547,7 @@ function redeemPoints(phone){let c=state.customers.find(x=>x.phone===phone),pts=
 function renderPublicMenu(){let groups=['ساخنة','باردة','إضافات'];$('publicMenuPreview').innerHTML='<h3>AHL AL-BAYT CAFE</h3><p style="text-align:center;font:italic 12px Georgia;color:#8f6a3e">Taste The Best Coffee</p>'+groups.map(g=>`<h4>${g==='ساخنة'?'المشروبات الساخنة':g==='باردة'?'المشروبات الباردة':'الإضافات'}</h4>`+state.menu.filter(x=>x.cat===g&&x.active!==false).map(x=>`<div class="menu-line"><span>${esc(x.name)}</span><b>${money(x.price)}</b></div>`).join('')).join('')+'<p style="text-align:center;font-size:10px;color:#826542;margin-top:13px">كفر العرب · الشروق 2 · 01500043333</p>'}
 function makeQr(){let u=$('publicMenuUrl').value.trim();if(!/^https:\/\//i.test(u))return toast('أدخل رابط HTTPS منشورًا للمنيو');$('qrPreview').innerHTML=`<img alt="QR للمنيو" src="https://quickchart.io/qr?size=240&margin=2&text=${encodeURIComponent(u)}"><div style="font-size:10px;color:#614629;margin-top:8px;direction:ltr">${esc(u)}</div>`;toast('تم تجهيز QR للرابط المنشور')}
 function printPublicMenu(){let html=$('publicMenuPreview').innerHTML,w=window.open('','_blank');if(!w)return toast('اسمح بفتح نافذة الطباعة');w.document.write('<!doctype html><html lang="ar" dir="rtl"><meta charset="utf-8"><title>AHL AL-BAYT MENU</title><style>body{font-family:Tahoma,Arial;background:#f7f0e5;color:#321f12;padding:20px;max-width:420px;margin:auto}h3{text-align:center;color:#8c5c20}.menu-line{display:flex;justify-content:space-between;border-bottom:1px dotted #cbb38f;padding:7px}h4{color:#86591f;border-bottom:1px solid #c9a46b;padding-bottom:5px}@media print{body{padding:4mm}}</style>'+html+'<script>window.onload=()=>window.print()<\/script></html>');w.document.close()}
-function renderAdvisor(){let inv=invoicesFor('current','30'),t=totals(inv),allItems={};inv.forEach(x=>x.items.forEach(i=>{allItems[i.name]??={qty:0,sales:0};allItems[i.name].qty+=i.qty;allItems[i.name].sales+=i.line}));let best=Object.entries(allItems).sort((a,b)=>b[1].qty-a[1].qty)[0],low=state.inventory.filter(x=>x.branch===branch()&&Number(x.qty)<=Number(x.min)),voided=state.invoices.filter(x=>x.branch===branch()&&x.voided).length,delivery=inv.filter(x=>x.orderType==='توصيل').length,ideas=[];if(low.length)ideas.push({title:'راجع المكونات منخفضة المخزون',body:low.slice(0,5).map(x=>`${x.name}: ${x.qty} ${x.unit} (حد التنبيه ${x.min})`).join(' · '),kind:'warning'});else ideas.push({title:'المخزون ضمن حدود التنبيه',body:'لا توجد مكونات وصلت إلى حد التنبيه في الفرع الحالي.',kind:'good'});if(best)ideas.push({title:'الصنف الأكثر طلبًا',body:`${best[0]} — ${best[1].qty} وحدة وقيمة أصناف ${money(best[1].sales)} خلال آخر 30 يومًا. تأكد من توافر مكوناته.`,kind:'good'});else ideas.push({title:'ابدأ بجمع بيانات المبيعات',body:'بعد تسجيل بعض الفواتير سيظهر تحليل الأصناف الأكثر طلبًا.',kind:'info'});ideas.push({title:'راجع جودة بيانات الوصفات',body:`يوجد ${state.recipes.length} وصفة مسجلة. اربط كل صنف بمكوناته الفعلية حتى تكون تقديرات المخزون وتكلفة المنتج مفيدة.`,kind:'info'});if(voided)ideas.push({title:'الفواتير الملغاة',body:`تم تسجيل ${voided} فاتورة ملغاة في الفرع. راجع أسباب الإلغاء دوريًا.`,kind:'warning'});ideas.push({title:'قناة التوصيل',body:`عدد طلبات التوصيل ${delivery} من ${inv.length} فاتورة خلال آخر 30 يومًا. سجّل زمن التجهيز والتسليم لتقييم الخدمة.`,kind:'info'});$('advisorStats').innerHTML=statCard('مبيعات آخر 30 يومًا',money(t.sales),'💰','الفرع الحالي')+statCard('عدد الفواتير',t.count,'🧾','بعد استبعاد الملغاة')+statCard('تنبيهات المخزون',low.length,'⚠️','تحتاج مراجعة')+statCard('معدل الإلغاء',state.invoices.filter(x=>x.branch===branch()).length?Math.round(voided/state.invoices.filter(x=>x.branch===branch()).length*100)+'%':'0%','↺','من الفواتير المسجلة');$('advisorCards').innerHTML=ideas.map(x=>`<div class="v4-card"><h4>${x.kind==='warning'?'⚠️ ':x.kind==='good'?'✦ ':'◈ '}${esc(x.title)}</h4><p style="color:#c8b496;font-size:12px;line-height:1.9">${esc(x.body)}</p></div>`).join('')}
+function renderAdvisor(){let inv=invoicesFor('current','30'),t=totals(inv),allItems={};inv.forEach(x=>x.items.forEach(i=>{allItems[i.name]??={qty:0,sales:0};allItems[i.name].qty+=i.qty;allItems[i.name].sales+=i.line}));let best=Object.entries(allItems).sort((a,b)=>b[1].qty-a[1].qty)[0],low=state.inventory.filter(x=>x.branch===branch()&&Number(x.qty)<=Number(x.min)),voided=state.invoices.filter(x=>x.branch===branch()&&x.voided).length,delivery=inv.filter(x=>x.orderType==='توصيل').length,ideas=[];if(low.length)ideas.push({title:'راجع المكونات منخفضة المخزون',body:low.slice(0,5).map(x=>`${x.name}: ${x.qty} ${x.unit} (حد التنبيه ${x.min})`).join(' · '),kind:'warning'});else ideas.push({title:'المخزون ضمن حدود التنبيه',body:'لا توجد مكونات وصلت إلى حد التنبيه في الفرع الحالي.',kind:'good'});if(best)ideas.push({title:'الصنف الأكثر طلبًا',body:`${best[0]} — ${best[1].qty} وحدة وقيمة أصناف ${money(best[1].sales)} خلال آخر 30 يومًا. تأكد من توافر مكوناته.`,kind:'good'});else ideas.push({title:'ابدأ بجمع بيانات المبيعات',body:'بعد تسجيل بعض الفواتير سيظهر تحليل الأصناف الأكثر طلبًا.',kind:'info'});ideas.push({title:'راجع جودة بيانات الوصفات',body:`يوجد ${state.recipes.filter(x=>x.branch===branch()).length} وصفة مسجلة في الفرع الحالي. اربط كل صنف بمكوناته الفعلية حتى تكون تقديرات المخزون وتكلفة المنتج مفيدة.`,kind:'info'});if(voided)ideas.push({title:'الفواتير الملغاة',body:`تم تسجيل ${voided} فاتورة ملغاة في الفرع. راجع أسباب الإلغاء دوريًا.`,kind:'warning'});ideas.push({title:'قناة التوصيل',body:`عدد طلبات التوصيل ${delivery} من ${inv.length} فاتورة خلال آخر 30 يومًا. سجّل زمن التجهيز والتسليم لتقييم الخدمة.`,kind:'info'});$('advisorStats').innerHTML=statCard('مبيعات آخر 30 يومًا',money(t.sales),'💰','الفرع الحالي')+statCard('عدد الفواتير',t.count,'🧾','بعد استبعاد الملغاة')+statCard('تنبيهات المخزون',low.length,'⚠️','تحتاج مراجعة')+statCard('معدل الإلغاء',state.invoices.filter(x=>x.branch===branch()).length?Math.round(voided/state.invoices.filter(x=>x.branch===branch()).length*100)+'%':'0%','↺','من الفواتير المسجلة');$('advisorCards').innerHTML=ideas.map(x=>`<div class="v4-card"><h4>${x.kind==='warning'?'⚠️ ':x.kind==='good'?'✦ ':'◈ '}${esc(x.title)}</h4><p style="color:#c8b496;font-size:12px;line-height:1.9">${esc(x.body)}</p></div>`).join('')}
 function exportBranchPack(){let pack={app:'AHL AL-BAYT CAFE POS',version:4,packType:'branch-transfer',branch:branch(),exportedAt:new Date().toISOString(),data:state};downloadBlob(JSON.stringify(pack,null,2),'ahl-al-bayt-transfer-'+(branch()==='كفر العرب'?'kafr-el-arab':'el-shorouk-2')+'-'+dateKey(new Date())+'.json','application/json');$('lastPackExport').textContent=dateTime(pack.exportedAt)}
 function mergeBranchPack(){let f=$('mergePackFile').files?.[0];if(!f)return toast('اختر ملف JSON أولًا');let reader=new FileReader();reader.onload=()=>{try{let obj=JSON.parse(reader.result),incoming=obj.data||obj;if(!incoming||!Array.isArray(incoming.invoices)||!Array.isArray(incoming.menu))throw new Error('bad pack');if(!confirm('سيتم دمج السجلات مع البيانات الحالية. خذ نسخة احتياطية قبل المتابعة. هل تريد الاستمرار؟'))return;let fields=['heldOrders','priceHistory','auditLogs','invoices','inventory','moves','recipes','customers','employees','shifts','expenses','suppliers','purchases','users','payroll','cafeTables','coupons','loyaltyLedger','attendance','cashHandovers','cashMovements','reservations','supplierPayments','maintenanceTickets','deliveryZones','deliveryCollections'];for(let k of fields){let cur=state[k]||[],inc=Array.isArray(incoming[k])?incoming[k]:[],key=x=>k==='customers'?(x.phone||x.id):k==='inventory'?(x.id||`${x.branch}|${x.name}`):x.id;let map=new Map(cur.map(x=>[key(x),x]));inc.forEach(x=>{let id=key(x);if(!id)return;let prev=map.get(id);if(!prev){map.set(id,x);return}let td=x.updatedAt||x.createdAt||x.date||'',pd=prev.updatedAt||prev.createdAt||prev.date||'';if(!pd||new Date(td||0)>=new Date(pd||0))map.set(id,x)});state[k]=Array.from(map.values())}state.counter=Math.max(Number(state.counter)||1,Number(incoming.counter)||1);if(incoming.settings){let localDevice=state.settings.deviceId;state.settings={...state.settings,...incoming.settings,deviceId:localDevice}}if(incoming.menu?.length)state.menu=incoming.menu;let phoneSet=new Set([...(state.customers||[]).map(c=>c.phone),...(state.loyaltyLedger||[]).map(l=>l.phone),...(state.invoices||[]).filter(i=>!i.voided).map(i=>i.phone)].filter(Boolean));state.customers=Array.from(phoneSet).map(phone=>{let old=state.customers.find(c=>c.phone===phone)||{},inv=state.invoices.filter(i=>!i.voided&&i.phone===phone).sort((a,b)=>new Date(b.createdAt)-new Date(a.createdAt))[0],points=state.loyaltyLedger.filter(l=>l.phone===phone).reduce((n,l)=>n+Number(l.points||0),0);return {...old,id:old.id||'CUS-'+phone,phone,name:inv?.customer||old.name||'عميل',points:state.loyaltyLedger.some(l=>l.phone===phone)?Math.max(0,points):Number(old.points)||0,spent:state.invoices.filter(i=>!i.voided&&i.phone===phone).reduce((n,i)=>n+Number(i.total||0),0),updatedAt:new Date().toISOString()}});saveState();renderAll();renderAuth();toast('تم دمج الحزمة بنجاح. راجع المخزون والفواتير المتكررة قبل التشغيل.') }catch(e){toast('ملف النقل غير صالح أو غير متوافق')}finally{$('mergePackFile').value=''}};reader.readAsText(f)}
 function copyText(t){if(navigator.clipboard?.writeText){navigator.clipboard.writeText(t).then(()=>toast('تم النسخ')).catch(()=>toast('تعذر النسخ من المتصفح'))}else{let i=document.createElement('textarea');i.value=t;document.body.appendChild(i);i.select();try{document.execCommand('copy');toast('تم النسخ')}catch(e){toast('تعذر النسخ')}i.remove()}}
@@ -1783,7 +1821,7 @@ const originalAuthSetPassword=authSetStoredPassword;
 const staffPolicy='staff-pin4-v62';
 const ownerPolicy='esa-alpha-num-v62';
 const staffRoles=['cashier','kitchen','delivery','manager'];
-const managerPages=ALL_ROLE_PAGES.filter(id=>!['branches','users','customers','suppliers','coupons','qrmenu','advisor','cloud','settings'].includes(id));
+const managerPages=ALL_ROLE_PAGES.filter(id=>!['branches','users','customers','suppliers','coupons','qrmenu','cloud','settings'].includes(id));
 managerPages.push('attendance','reservations','supplierPayments','cashMovements','cashHandovers','maintenanceTickets','deliveryZones','deliveryCollections','purchases');
 const pageRoles={owner:ALL_ROLE_PAGES,manager:managerPages,cashier:['cashier','invoices'],kitchen:['kitchen'],delivery:['delivery']};
 ROLE_PAGES.owner=ALL_ROLE_PAGES;ROLE_PAGES.manager=pageRoles.manager;ROLE_PAGES.cashier=pageRoles.cashier;ROLE_PAGES.kitchen=pageRoles.kitchen;ROLE_PAGES.delivery=pageRoles.delivery;
@@ -1824,7 +1862,7 @@ window.applyPermissions=function(){
  $('logoutBtn').style.display=currentUser?'':'none';
  $('branchSelect').disabled=!!currentUser&&currentUser.role!=='owner';
  const managerBranch=currentUser?.role==='manager'?currentUser.branch:'';
- const branchScopedFilters=['invoiceBranchFilter','stockBranchFilter','reportBranch','attendanceBranchFilter','maintenanceBranchFilter','payrollBranch','kitchenBranch','deliveryBranch','msgBranchFilter','expenseFilter','shiftBranchFilter','shiftHistoryFilter','reservationBranchFilter','cashMovementBranchFilter'];
+ const branchScopedFilters=['invoiceBranchFilter','stockBranchFilter','reportBranch','attendanceBranchFilter','maintenanceBranchFilter','payrollBranch','kitchenBranch','deliveryBranch','msgBranchFilter','expenseFilter','shiftBranchFilter','shiftHistoryFilter','reservationBranchFilter','advisorBranchScope','cashMovementBranchFilter'];
  for(const id of branchScopedFilters){
   const el=$(id);if(!el)continue;
   if(managerBranch){
@@ -3040,7 +3078,7 @@ if($('cloudPushOnly'))$('cloudPushOnly').onclick=()=>cloudSyncNow('push').catch(
  async function refresh(){const button=$v8('mgmtRefresh');button.disabled=true;button.textContent='جارٍ التحديث…';try{if(cloudClient&&cloudSession){await cloudSyncNow('pull',true);toast('تم سحب أحدث البيانات المسموح بها من Supabase.');}else toast('تم تحديث عرض البيانات المحلية. فعّل الربط السحابي لتحديث بيانات الأجهزة الأخرى.');renderAll();}catch(e){toast('تعذر التحديث السحابي: '+(e.message||'خطأ غير معروف'));renderManagement();}finally{button.disabled=false;button.textContent='↻ تحديث البيانات';}}
  const _oldRenderAllV8=renderAll;renderAll=function(){_oldRenderAllV8();renderManagement();};
  const _oldPageTitleV8=pageTitle;pageTitle=function(id){return id==='management'?'مركز الإدارة الذكي':_oldPageTitleV8(id)};
- if(!ALL_ROLE_PAGES.includes('management'))ALL_ROLE_PAGES.push('management');ROLE_PAGES.owner=ALL_ROLE_PAGES;delete ROLE_PAGES.manager;delete ROLE_NAMES.manager;
+ if(!ALL_ROLE_PAGES.includes('management'))ALL_ROLE_PAGES.push('management');ROLE_PAGES.owner=ALL_ROLE_PAGES;ROLE_PAGES.manager=(ROLE_PAGES.manager||[]).filter(id=>id!=='management');ROLE_NAMES.manager='مدير الفرع';
  $v8('mgmtPeriod').addEventListener('change',renderManagement);$v8('mgmtBranch').addEventListener('change',renderManagement);$v8('mgmtAuditSearch').addEventListener('input',renderAudit);$v8('mgmtAuditBranch').addEventListener('change',renderAudit);$v8('mgmtAuditRange').addEventListener('change',renderAudit);$v8('mgmtRefresh').addEventListener('click',refresh);$v8('mgmtBranchExport').addEventListener('click',exportManagementCsv);$v8('mgmtAuditExport').addEventListener('click',exportAuditCsv);
  renderManagement();
 })();
@@ -4240,11 +4278,138 @@ renderFinance14();
 })();
 </script>
 
+<script id="ahl-deep-operations-advisor">
+(()=>{
+ 'use strict';
+ const $=id=>document.getElementById(id);
+ const html=value=>String(value??'').replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
+ const money=value=>Number.isFinite(Number(value))?new Intl.NumberFormat('ar-EG',{maximumFractionDigits:2}).format(Number(value))+' ج.م':'—';
+ let modulePromise=null,lastAnalytics=null,lastPlan=null,refreshing=false;
+ const loadModule=()=>modulePromise||(modulePromise=import('./modules/phase6/src/phase6-adapter.mjs'));
+ function setStatus(message,isError=false){const el=$('advisorDeepStatus');if(el){el.textContent=message;el.style.color=isError?'#ffc2b7':''}}
+ function scopeOptions(){
+  if(currentUser?.role==='manager')return currentUser.branch==='الشروق 2'?'EL_SHOROUK_2':'KAFR_EL_ARAB';
+  const value=$('advisorBranchScope')?.value||'all';
+  return value==='all'?undefined:value;
+ }
+ function setDefaultDates(){
+  const today=new Date(),from=new Date(today);from.setDate(from.getDate()-29);
+  if($('advisorTo')&&!$('advisorTo').value)$('advisorTo').value=today.toISOString().slice(0,10);
+  if($('advisorFrom')&&!$('advisorFrom').value)$('advisorFrom').value=from.toISOString().slice(0,10);
+ }
+ function listMarkup(rows,renderEmpty){
+  if(!rows?.length)return '<div class="empty">'+html(renderEmpty||'لا توجد بيانات ضمن النطاق المحدد.')+'</div>';
+  return rows.map(row=>'<div class="v4-card"><b>'+html(row.title||row.label||'')+'</b><p style="margin:7px 0;color:#c8d4d6;font-size:12px;line-height:1.8">'+html(row.reason||row.message||row.value||'')+'</p>'+(row.action?'<p style="margin:0;color:#D0B36E;font-size:12px;line-height:1.8">الإجراء: '+html(row.action)+'</p>':'')+'</div>').join('');
+ }
+ function renderRows(id,rows,empty){
+  const el=$(id);if(!el)return;
+  if(!rows?.length){el.innerHTML='<div class="empty">'+html(empty||'لا توجد بيانات.')+'</div>';return}
+  el.innerHTML=rows.map(row=>'<div class="bar-row"><span>'+html(row.label)+'</span><b>'+html(row.value)+'</b></div>').join('');
+ }
+ function renderAnalytics(analytics,plan){
+  const k=analytics.kpis,q=analytics.dataQuality;
+  $('advisorDeepStats').innerHTML=[
+   ['الفواتير',k.invoices,'🧾','في النطاق المحدد'],
+   ['صافي المبيعات',money(k.netSales),'💰','بعد الخصم وقبل الخدمة والضريبة'],
+   ['التحصيل المعروف',money(k.knownCollected),'✓','من حالات الدفع المعروفة'],
+   ['مبالغ غير محصلة',money(k.knownOutstanding),'◷','لا تشمل الحالات المجهولة'],
+   ['تنبيهات المخزون',analytics.inventory.lowStock.length,'⚠','عند الحد الأدنى أو أقل'],
+   ['تغطية التكلفة',(q.costCoveragePercent??0)+'%','◈','لقطات تكلفة الفواتير'],
+  ].map(x=>'<div class="stat-card"><span>'+html(x[0])+'</span><strong>'+html(x[1])+'</strong><small>'+html(x[3])+'</small></div>').join('');
+  const priorityLabel={high:'مرتفع',medium:'متوسط',low:'متابعة'};
+  $('advisorDeepActions').innerHTML=plan.actions.length?plan.actions.map(a=>'<div class="v4-card"><div class="toolbar" style="justify-content:space-between"><b>'+html(a.title)+'</b><span class="pill">'+priorityLabel[a.priority]+'</span></div><p>'+html(a.reason)+'</p><p style="color:#D0B36E">'+html(a.action)+'</p></div>').join(''):'<div class="empty">لا توجد نقاط متابعة آلية من البيانات الحالية.</div>';
+  $('advisorDeepInsights').innerHTML=listMarkup(analytics.insights.map(x=>({title:x.title,message:x.message,action:x.action})));
+  renderRows('advisorDeepProducts',analytics.topProducts.slice(0,8).map(x=>({label:x.productName,value:x.quantity+' وحدة · '+(x.revenue===null?'الإيراد غير مكتمل':money(x.revenue))})));
+  renderRows('advisorDeepHours',[...analytics.hourlySales].sort((a,b)=>b.invoices-a.invoices).slice(0,8).map(x=>({label:String(x.hour).padStart(2,'0')+':00',value:x.invoices+' فاتورة · '+money(x.netSales)})));
+  renderRows('advisorDeepPayments',analytics.paymentMix.map(x=>({label:x.label,value:x.invoices+' فاتورة · '+money(x.netSales)})));
+  const orderRows=analytics.orderTypes.map(x=>({label:x.label,value:x.invoices+' فاتورة · '+money(x.netSales)}));
+  renderRows('advisorDeepOrders',orderRows,'لا توجد أنواع طلبات مسجلة.');
+  renderRows('advisorDeepExpenses',[
+   {label:'المصروفات التشغيلية',value:money(k.operatingExpenses)+' · '+q.expenseRows+' سجل'},
+   ...analytics.operations.expensesByCategory.slice(0,5).map(x=>({label:x.label,value:money(x.amount)+' · '+x.count+' سجل'})),
+  ]);
+  renderRows('advisorDeepPurchases',[
+   {label:'المشتريات المسجلة',value:money(k.purchaseSpend)+' · '+q.purchaseRows+' سجل'},
+   ...analytics.operations.purchasesByCategory.slice(0,5).map(x=>({label:x.label,value:money(x.amount)+' · '+x.count+' سجل'})),
+  ]);
+  renderRows('advisorDeepCash',[
+   {label:'إيداعات',value:money(k.cashIn)},
+   {label:'سحوبات',value:money(k.cashOut)},
+   {label:'صافي حركة الخزينة',value:money(k.cashNet)+' · ليس رصيدًا نهائيًا'},
+   {label:'حركات غير مصنفة',value:analytics.operations.cashMovements.unclassified},
+   {label:'فروق الورديات',value:money(k.cashVariance)},
+  ]);
+  renderRows('advisorDeepMaintenance',[
+   {label:'تذاكر مفتوحة',value:analytics.operations.maintenance.open},
+   {label:'تكلفة فعلية مسجلة',value:money(analytics.operations.maintenance.actualCost)},
+   {label:'متبقي معروف',value:money(analytics.operations.maintenance.outstanding)},
+  ]);
+  renderRows('advisorDeepReservations',Object.entries(analytics.operations.reservations).map(([label,value])=>({label,value})));
+  renderRows('advisorDeepAttendance',[
+   {label:'سجلات الحضور',value:q.attendanceRows},
+   {label:'ساعات مكتملة',value:k.attendanceHours+' ساعة'},
+   {label:'سجلات مفتوحة',value:k.openAttendanceRecords},
+   {label:'ورديات مفتوحة',value:k.openShifts},
+   {label:'ورديات مغلقة',value:analytics.operations.shifts.closed},
+  ]);
+  const qualityLabels={validInvoices:'فواتير صالحة',excludedInvoices:'فواتير مستبعدة',unusableInvoiceRows:'صفوف فواتير غير صالحة',invoicesWithoutBranch:'فواتير بلا فرع',invoicesWithoutDate:'فواتير بلا تاريخ',invoicesWithUnknownPaymentState:'حالة دفع غير معروفة',inventoryRows:'سجلات المخزون',lowStockRows:'أصناف منخفضة المخزون',payrollRows:'سجلات الرواتب',inventoryCostRows:'سجلات تكلفة المخزون',invoiceCostSnapshotRows:'لقطات تكلفة الفواتير',invoicesWithCompleteCosts:'فواتير بتكلفة مكتملة',costCoveragePercent:'تغطية التكلفة',webOrders:'طلبات الموقع',employeeRows:'سجلات الموظفين',expenseRows:'سجلات المصروفات',purchaseRows:'سجلات المشتريات',cashMovementRows:'حركات الخزينة',reservationRows:'الحجوزات',attendanceRows:'سجلات الحضور',shiftRows:'الورديات',maintenanceRows:'تذاكر الصيانة',maintenanceCostRows:'تذاكر بتكلفة فعلية',operationRowsMissingBranch:'سجلات تشغيلية بلا فرع',operationRowsMissingDate:'سجلات تشغيلية بلا تاريخ'};
+  renderRows('advisorDeepDataQuality',Object.entries(q).map(([key,value])=>({label:qualityLabels[key]||key,value:value===null?'غير متاح ضمن نطاق الفرع':value})));
+  $('advisorDeepForecast').textContent=analytics.forecast.eligible
+   ?'التوقع متاح بدرجة ثقة '+(analytics.forecast.confidence==='medium'?'متوسطة':'منخفضة')+'؛ الأيام السبعة القادمة: '+analytics.forecast.days.map(x=>x.date+' '+money(x.expectedSales)).join(' · ')
+   :'التوقع غير متاح: '+analytics.forecast.reason;
+  setStatus('تم التحليل · '+new Date(analytics.generatedAt).toLocaleString('ar-EG')+' · '+(analytics.filter.branch||'الفرعان'));
+ }
+ async function refresh(){
+  if(refreshing)return;
+  if(!currentUser){setStatus('سجّل الدخول أولًا.',true);return}
+  refreshing=true;const btn=$('advisorDeepRefresh');if(btn){btn.disabled=true;btn.textContent='جارٍ التحليل…'}
+  try{
+   setDefaultDates();
+   const from=$('advisorFrom')?.value||undefined,to=$('advisorTo')?.value||undefined;
+   if(from&&to&&from>to)throw new Error('تاريخ البداية يجب ألا يكون بعد تاريخ النهاية.');
+   const mod=await loadModule(),options={branch:scopeOptions(),from,to,includeCostData:currentUser?.role!=='manager'};
+   lastAnalytics=mod.buildPhase6FromPosState(state,options);
+   lastPlan=mod.buildPhase6ActionPlan(lastAnalytics);
+   renderAnalytics(lastAnalytics,lastPlan);
+   $('advisorDeepAnswer').textContent='تم تحديث التحليل. اكتب سؤالك الآن.';
+  }catch(error){setStatus(error?.message||'تعذر تشغيل التحليل.',true);$('advisorDeepAnswer').textContent=error?.message||'تعذر تشغيل التحليل.'}
+  finally{refreshing=false;if(btn){btn.disabled=false;btn.textContent='تشغيل التحليل العميق'}}
+ }
+ async function ask(){
+  try{
+   if(!lastAnalytics)await refresh();
+   if(!lastAnalytics)return;
+   const question=$('advisorDeepQuestion').value.trim();
+   const mod=await loadModule(),answer=mod.askPhase6Assistant(question,lastAnalytics);
+   const evidence=(answer.evidence||[]).map(x=>'<div class="bar-row"><span>'+html(x.label)+'</span><b>'+html(x.value)+'</b></div>').join('');
+   const actions=(answer.actions||[]).map(x=>'<div class="v4-card"><b>'+html(x.title)+'</b><p>'+html(x.reason)+'</p><p>'+html(x.action)+'</p></div>').join('');
+   $('advisorDeepAnswer').innerHTML='<h4>'+html(answer.title)+'</h4><p style="line-height:1.9">'+html(answer.answer)+'</p>'+(evidence?'<h5>الأدلة</h5>'+evidence:'')+actions+(answer.limitation?'<p class="panel-sub" style="margin-top:10px">حدود التحليل: '+html(answer.limitation)+'</p>':'');
+  }catch(error){$('advisorDeepAnswer').textContent=error?.message||'تعذر تحليل السؤال.'}
+ }
+ async function exportReport(){
+  try{if(!lastAnalytics)await refresh();if(!lastAnalytics)return;const mod=await loadModule(),csv=mod.exportPhase6Csv(lastAnalytics);downloadBlob(csv,'AHL-deep-operations-'+new Date().toISOString().slice(0,10)+'.csv','text/csv;charset=utf-8');}
+  catch(error){setStatus(error?.message||'تعذر تصدير التقرير.',true)}
+ }
+ $('advisorDeepRefresh')?.addEventListener('click',refresh);
+ $('advisorDeepAsk')?.addEventListener('click',ask);
+ $('advisorDeepExport')?.addEventListener('click',exportReport);
+ $('advisorDeepQuestion')?.addEventListener('keydown',event=>{if(event.key==='Enter'&&(event.ctrlKey||event.metaKey)){event.preventDefault();void ask()}});
+ $('advisorDeepPanel')?.addEventListener('click',event=>{const quick=event.target.closest('[data-deep-question]');if(quick){$('advisorDeepQuestion').value=quick.dataset.deepQuestion;void ask()}});
+ $('refreshAdvice')?.addEventListener('click',()=>{void refresh()});
+ const oldShowPage=window.showPage;
+ if(typeof oldShowPage==='function'&&!oldShowPage.__deepAdvisorWrapped){
+  const wrapped=function(id){const result=oldShowPage.apply(this,arguments);if(id==='advisor')setTimeout(()=>void refresh(),0);return result};
+  wrapped.__deepAdvisorWrapped=true;window.showPage=wrapped;
+ }
+ window.ahlDeepAdvisorRefresh=refresh;
+})();
+</script>
 <style id="ahl-pos-brand-system">
 :root{--bg:#0D2936;--bg2:#143846;--panel:#1C4050;--panel2:#234B5B;--panel3:#2B5969;--gold:#D0B36E;--gold2:#E5E5DC;--gold3:#9C7D3F;--text:#F4F4EF;--muted:#BBC9CB;--line:rgba(208,179,110,.25);--green:#64D5AE;--red:#F28C88;--blue:#77B8D0;--cyan:#8DCDD1;--shadow:0 20px 55px rgba(0,0,0,.32);--radius:20px;--goldGlow:0 0 24px rgba(208,179,110,.15)}
 body{background-color:var(--bg);color:var(--text)}
 .ahl-online-orders-kitchen-bridge,.panel,.ops-content{border-color:var(--line)}
 button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline-color:var(--gold)}
 </style>
+
 </body>
 </html>

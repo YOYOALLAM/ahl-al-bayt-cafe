@@ -3,11 +3,12 @@ import assert from 'node:assert/strict';
 import {
   answerManagerQuestion,
   buildAnalytics,
+  buildOperationalActionPlan,
   buildSalesForecast,
   exportAnalyticsCsv,
   PHASE6_BRANCHES,
 } from '../src/phase6-analytics.mjs';
-import { buildPhase6FromPosState, buildPhase6FromSyncRecords } from '../src/phase6-adapter.mjs';
+import { buildPhase6ActionPlan, buildPhase6FromPosState, buildPhase6FromSyncRecords } from '../src/phase6-adapter.mjs';
 
 const baseInvoices = [
   {
@@ -448,4 +449,136 @@ test('normalizes Arabic POS branch labels for analytics without mutating live st
   assert.equal(result.inventory.lowStock.length, 2);
   assert.equal(result.kpis.payrollNet, 250);
   assert.deepEqual(posState, before);
+});
+
+test('calculates known outstanding balances without guessing unknown payment states', () => {
+  const partial = { ...baseInvoices[1], id: 'I-PARTIAL', paymentStatus: 'partially_paid', paidAmount: 100 };
+  const result = buildAnalytics({ invoices: [...baseInvoices.slice(0, 2), partial] });
+  assert.equal(result.kpis.knownOutstanding, 340);
+  assert.equal(result.kpis.knownCollected, 200);
+  assert.equal(result.kpis.unpaidInvoices, 1);
+  assert.equal(result.kpis.partiallyPaidInvoices, 1);
+  assert.equal(result.kpis.discountRatePercent, 10);
+});
+
+test('answers collection and peak-hour questions with traceable evidence', () => {
+  const partial = { ...baseInvoices[1], id: 'I-PARTIAL', paymentStatus: 'partially_paid', paidAmount: 100 };
+  const result = buildAnalytics({ invoices: [...baseInvoices.slice(0, 2), partial] });
+  const collection = answerManagerQuestion('ما المبالغ المستحقة؟', result);
+  const peaks = answerManagerQuestion('ما ساعات الذروة؟', result);
+  assert.equal(collection.intent, 'collection');
+  assert.match(collection.answer, /340/);
+  assert.equal(peaks.intent, 'peak_hours');
+  assert.equal(peaks.evidence[0].label, '11:00');
+});
+
+test('does not compare branches when the analytics query is scoped to one branch', () => {
+  const result = buildAnalytics({ invoices: baseInvoices }, { branch: 'KAFR_EL_ARAB' });
+  const answer = answerManagerQuestion('قارن الفرعين', result);
+  assert.equal(answer.intent, 'branch_scope');
+  assert.match(answer.answer, /مقيّد بفرع/);
+});
+
+test('builds a prioritized operational action plan from observed data only', () => {
+  const partial = { ...baseInvoices[1], id: 'I-PARTIAL', paymentStatus: 'partially_paid', paidAmount: 100 };
+  const result = buildAnalytics({ invoices: [...baseInvoices.slice(0, 2), partial], inventory });
+  const plan = buildOperationalActionPlan(result);
+  assert.ok(plan.actionCount >= 3);
+  assert.ok(plan.highPriorityCount >= 2);
+  assert.ok(plan.actions.some((row) => row.id === 'critical-stock'));
+  assert.ok(plan.actions.some((row) => row.id === 'collection-follow-up'));
+  assert.ok(plan.actions.some((row) => row.id === 'complete-cost-data'));
+  const answer = answerManagerQuestion('ماذا أفعل اليوم؟', result);
+  assert.equal(answer.intent, 'action_plan');
+  assert.ok(Array.isArray(answer.actions));
+});
+
+test('POS adapter exposes the operational action plan and exports known outstanding balances', () => {
+  const result = buildPhase6FromPosState({ invoices: baseInvoices.slice(0, 2), inventory });
+  const plan = buildPhase6ActionPlan(result);
+  const csv = exportAnalyticsCsv(result);
+  assert.ok(plan.actionCount > 0);
+  assert.equal(plan.branch, null);
+  assert.match(csv, /المبالغ المعروفة غير المحصلة/);
+  assert.match(csv, /220/);
+});
+
+test('deep operations analytics respects branch and date scope across finance and workforce records', () => {
+  const operations = {
+    expenses: [
+      { id: 'E1', branch: 'KAFR_EL_ARAB', date: '2026-12-10T10:00:00Z', amount: 100, category: 'إيجار' },
+      { id: 'E2', branch: 'EL_SHOROUK_2', date: '2026-12-10T10:00:00Z', amount: 999, category: 'كهرباء' },
+    ],
+    purchases: [
+      { id: 'P1', branch: 'KAFR_EL_ARAB', date: '2026-12-11T10:00:00Z', total: 250, category: 'مواد خام' },
+      { id: 'P2', branch: 'EL_SHOROUK_2', date: '2026-12-11T10:00:00Z', total: 888, category: 'مواد خام' },
+    ],
+    cashMovements: [
+      { id: 'C1', branch: 'KAFR_EL_ARAB', date: '2026-12-11T10:00:00Z', direction: 'in', amount: 500 },
+      { id: 'C2', branch: 'KAFR_EL_ARAB', date: '2026-12-11T11:00:00Z', direction: 'out', amount: 100 },
+    ],
+    reservations: [
+      { id: 'R1', branch: 'KAFR_EL_ARAB', startAt: '2026-12-12T18:00:00Z', status: 'no_show' },
+      { id: 'R2', branch: 'KAFR_EL_ARAB', startAt: '2026-12-12T19:00:00Z', status: 'confirmed' },
+    ],
+    attendance: [
+      { id: 'A1', branch: 'KAFR_EL_ARAB', checkInAt: '2026-12-12T07:00:00Z', checkOutAt: '2026-12-12T15:00:00Z' },
+    ],
+    shifts: [
+      { id: 'S1', branch: 'KAFR_EL_ARAB', openedAt: '2026-12-12T07:00:00Z', closedAt: '2026-12-12T15:00:00Z', status: 'closed', variance: -20 },
+    ],
+    maintenanceTickets: [
+      { id: 'M1', branch: 'KAFR_EL_ARAB', openedAt: '2026-12-12T09:00:00Z', status: 'open', actualCost: 300, paidAmount: 100 },
+    ],
+  };
+  const result = buildAnalytics(operations, { branch: 'KAFR_EL_ARAB', from: '2026-12-01', to: '2026-12-31' });
+  assert.equal(result.kpis.operatingExpenses, 100);
+  assert.equal(result.kpis.purchaseSpend, 250);
+  assert.equal(result.kpis.cashIn, 500);
+  assert.equal(result.kpis.cashOut, 100);
+  assert.equal(result.kpis.cashNet, 400);
+  assert.equal(result.kpis.reservations, 2);
+  assert.equal(result.kpis.reservationNoShows, 1);
+  assert.equal(result.kpis.attendanceHours, 8);
+  assert.equal(result.kpis.cashVariance, 20);
+  assert.equal(result.kpis.openMaintenanceTickets, 1);
+  assert.equal(result.kpis.maintenanceOutstanding, 200);
+  assert.equal(result.dataQuality.maintenanceCostRows, 1);
+  assert.equal(result.dataQuality.invoicesWithoutBranch, null);
+  assert.equal(result.dataQuality.operationRowsMissingBranch, null);
+  assert.equal(answerManagerQuestion('ما المصروفات؟', result).intent, 'expenses');
+  assert.equal(answerManagerQuestion('ما صافي حركة الخزنة؟', result).intent, 'cash_movements');
+  assert.equal(answerManagerQuestion('ما حالة الحجوزات؟', result).intent, 'reservations');
+  assert.equal(answerManagerQuestion('كم ساعات الحضور؟', result).intent, 'attendance');
+  assert.equal(answerManagerQuestion('ما الصيانة المفتوحة؟', result).intent, 'maintenance');
+  const plan = buildOperationalActionPlan(result);
+  assert.ok(plan.actions.some((row) => row.id === 'cash-variance-review'));
+  assert.ok(plan.actions.some((row) => row.id === 'maintenance-follow-up'));
+  assert.ok(plan.actions.some((row) => row.id === 'reservation-no-show-review'));
+});
+
+test('sync-record adapter aggregates branch operations without returning customer or staff identifiers', () => {
+  const rows = [
+    { entity: 'reservations', branch_code: 'KAFR_EL_ARAB', deleted: false, payload: { status: 'no_show', date: '2026-12-12T10:00:00Z', customerName: 'Private Customer', phone: '01000000000' } },
+    { entity: 'expenses', branch_code: 'KAFR_EL_ARAB', deleted: false, payload: { category: 'إيجار', date: '2026-12-12T10:00:00Z', amount: 200, description: 'Private note' } },
+    { entity: 'attendance', branch_code: 'KAFR_EL_ARAB', deleted: false, payload: { checkInAt: '2026-12-12T07:00:00Z', checkOutAt: '2026-12-12T15:00:00Z', employeeName: 'Private Staff' } },
+  ];
+  const result = buildPhase6FromSyncRecords(rows, { branch: 'KAFR_EL_ARAB' });
+  const serialized = JSON.stringify(result);
+  assert.equal(result.kpis.reservationNoShows, 1);
+  assert.equal(result.kpis.operatingExpenses, 200);
+  assert.equal(result.kpis.attendanceHours, 8);
+  assert.doesNotMatch(serialized, /Private Customer|01000000000|Private note|Private Staff/);
+});
+
+test('branch-manager advisor mode suppresses owner-only inventory and invoice cost data', () => {
+  const state = {
+    invoices: baseInvoices.slice(0, 1),
+    inventoryCosts: [{ branch: 'KAFR_EL_ARAB', productId: 'P1', unitCost: 10 }],
+    invoiceCostSnapshots: [{ branch: 'KAFR_EL_ARAB', invoiceId: 'I1', totalCost: 40, complete: true }],
+  };
+  const managerView = buildPhase6FromPosState(state, { branch: 'KAFR_EL_ARAB', includeCostData: false });
+  assert.equal(managerView.kpis.grossProfit, null);
+  assert.equal(managerView.dataQuality.inventoryCostRows, 0);
+  assert.equal(managerView.dataQuality.invoiceCostSnapshotRows, 0);
 });
