@@ -418,12 +418,15 @@ export function buildAnalytics(input = {}, options = {}) {
   maintenancePaid = roundMoney(maintenancePaid);
   const maintenanceOutstanding = roundMoney(Math.max(0,maintenanceActualCost-maintenancePaid));
 
+  const qualityInvoices = selectedBranch
+    ? allInvoices.filter((row) => validBranch(row.branch || row.branchCode) === selectedBranch)
+    : allInvoices;
   const dataQuality = {
     validInvoices: normalizedInvoices.length,
-    excludedInvoices: allInvoices.filter((row) => isExcludedInvoice(row)).length,
-    unusableInvoiceRows: invoices.length - normalizedInvoices.length,
-    invoicesWithoutBranch: invoices.filter((row) => !validBranch(row.branch || row.branchCode)).length,
-    invoicesWithoutDate: invoices.filter((row) => !invoiceDate(row)).length,
+    excludedInvoices: qualityInvoices.filter((row) => isExcludedInvoice(row)).length,
+    unusableInvoiceRows: qualityInvoices.filter((row) => !isExcludedInvoice(row)).length - normalizedInvoices.length,
+    invoicesWithoutBranch: selectedBranch ? null : qualityInvoices.filter((row) => !validBranch(row.branch || row.branchCode)).length,
+    invoicesWithoutDate: qualityInvoices.filter((row) => !invoiceDate(row)).length,
     invoicesWithUnknownPaymentState: normalizedInvoices.filter((row) => row.paymentState === 'unknown').length,
     inventoryRows: stockRows.length,
     lowStockRows: lowStock.length,
@@ -441,7 +444,7 @@ export function buildAnalytics(input = {}, options = {}) {
     attendanceRows: filteredAttendance.length,
     shiftRows: filteredShifts.length,
     maintenanceRows: filteredMaintenance.length,
-    operationRowsMissingBranch: allOperationalRowsInPeriod.filter((row) => !validBranch(row.branch || row.branchCode || row.branch_code)).length,
+    operationRowsMissingBranch: selectedBranch ? null : allOperationalRowsInPeriod.filter((row) => !validBranch(row.branch || row.branchCode || row.branch_code)).length,
   };
 
   const result = {
@@ -797,7 +800,7 @@ export function answerManagerQuestion(question, analytics) {
   if (/جودة|اكتمال|بيانات ناقصة|data quality/.test(q)) {
     return {
       intent: 'data_quality', title: 'جودة البيانات',
-      answer: `فواتير صالحة ${analytics.dataQuality.validInvoices}، بلا تاريخ ${analytics.dataQuality.invoicesWithoutDate}، بلا فرع ${analytics.dataQuality.invoicesWithoutBranch}، وحالة دفع غير مؤكدة ${analytics.dataQuality.invoicesWithUnknownPaymentState}.`,
+      answer: `فواتير صالحة ${analytics.dataQuality.validInvoices}، بلا تاريخ ${analytics.dataQuality.invoicesWithoutDate}، بلا فرع ${analytics.dataQuality.invoicesWithoutBranch ?? 'غير متاح في نطاق الفرع'}، وحالة دفع غير مؤكدة ${analytics.dataQuality.invoicesWithUnknownPaymentState}.`,
       evidence: Object.entries(analytics.dataQuality).map(([label, value]) => ({ label, value })),
       limitation: 'التحليل يصف السجلات المتاحة فقط؛ لا يثبت اكتمال كل العمليات التي تمت فعليًا في الفرع.',
     };
