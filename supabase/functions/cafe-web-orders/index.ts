@@ -64,19 +64,32 @@ async function create(b:any){
  if(!(await webOrdersEnabled()))return res({ok:false,error:"الطلبات الإلكترونية متوقفة مؤقتًا حتى اعتماد إعدادات الخدمة والضريبة واختبار التشغيل."},423);
  const branch=String(b.branch_code||"");if(!["KAFR_EL_ARAB","EL_SHOUROUK_2","EL_SHOROUK_2"].includes(branch))return res({ok:false,error:"اختر فرعًا صحيحًا."},400);
  const branchCode=branch==="EL_SHOUROUK_2"?"EL_SHOROUK_2":branch;
- if(b.order_type&&b.order_type!=="pickup")return res({ok:false,error:"الطلبات المتاحة حاليًا للاستلام من الفرع فقط."},400);
+ const orderType=String(b.order_type||"pickup");if(!["pickup","delivery"].includes(orderType))return res({ok:false,error:"نوع الطلب غير متاح."},400);
  const name=String(b.customer_name||"").trim(),p=phone(b.phone),note=String(b.note||"").trim().slice(0,500),pay=String(b.payment_method||"cash_at_pickup"),idem=String(b.idempotency_key||"");
  if(name.length<2||name.length>80)return res({ok:false,error:"راجع اسم العميل."},400);
  if(!/^201[0125][0-9]{8}$/.test(p))return res({ok:false,error:"أدخل رقم موبايل مصري صحيحًا."},400);
  if(!/^[a-f0-9-]{32,36}$/i.test(idem))return res({ok:false,error:"تعذر تأكيد الطلب؛ أعد المحاولة."},400);
- if(!["cash_at_pickup","card_at_pickup","wallet_at_pickup"].includes(pay))return res({ok:false,error:"طريقة الدفع غير متاحة."},400);
+ let deliveryZoneId="",deliveryAddress="",deliveryLatitude:number|null=null,deliveryLongitude:number|null=null;
+ if(orderType==="delivery"){
+  const delivery=await deliveryConfig(branchCode);
+  if(!delivery.enabled)return res({ok:false,error:"التوصيل غير مفعّل لهذا الفرع أو لم تُعتمد إعداداته."},423);
+  deliveryZoneId=String(b.delivery_zone_id||"").trim();
+  deliveryAddress=String(b.delivery_address||"").trim();
+  if(deliveryAddress.length<8||deliveryAddress.length>400)return res({ok:false,error:"أدخل عنوان توصيل واضحًا من 8 إلى 400 حرف."},400);
+  if(!delivery.deliveryZones.some((zone:any)=>zone.id===deliveryZoneId))return res({ok:false,error:"منطقة التوصيل غير متاحة لهذا الفرع."},400);
+  if(pay!=="cash_on_delivery")return res({ok:false,error:"التوصيل متاح حاليًا بالدفع النقدي عند الاستلام فقط."},400);
+  const lat=b.delivery_latitude===null||b.delivery_latitude===undefined||b.delivery_latitude===""?null:Number(b.delivery_latitude);
+  const lng=b.delivery_longitude===null||b.delivery_longitude===undefined||b.delivery_longitude===""?null:Number(b.delivery_longitude);
+  if((lat===null)!==(lng===null)||(lat!==null&&(!Number.isFinite(lat)||lat < -90||lat>90||!Number.isFinite(lng)||lng < -180||lng>180)))return res({ok:false,error:"إحداثيات موقع التوصيل غير صحيحة."},400);
+  deliveryLatitude=lat;deliveryLongitude=lng;
+ }else if(!["cash_at_pickup","card_at_pickup","wallet_at_pickup"].includes(pay))return res({ok:false,error:"طريقة الدفع غير متاحة للاستلام من الفرع."},400);
  if(!Array.isArray(b.items)||b.items.length<1||b.items.length>40)return res({ok:false,error:"السلة فارغة أو غير صالحة."},400);
  const items=b.items.map((x:any)=>({id:String(x?.id||"").slice(0,80),qty:Number(x?.qty),sugar:String(x?.sugar||"عادي")}));
  if(items.some((x:any)=>!x.id||!Number.isInteger(x.qty)||x.qty<1||x.qty>20))return res({ok:false,error:"راجع الأصناف والكميات."},400);
  const token=b64(await mac("tracking|"+ORG+"|"+branchCode+"|"+idem)),tokenHash=await hash(token),phoneHash=hex(await mac("phone|"+ORG+"|"+p));
- const d=await admin("/rest/v1/rpc/cafe_web_create_order_internal",{method:"POST",body:JSON.stringify({p_branch_code:branchCode,p_customer_name:name,p_phone:p,p_phone_hash:phoneHash,p_note:note,p_items:items,p_payment_method:pay,p_idempotency_key:idem,p_tracking_token_hash:tokenHash})});
+ const d=await admin("/rest/v1/rpc/cafe_web_create_order_internal",{method:"POST",body:JSON.stringify({p_branch_code:branchCode,p_customer_name:name,p_phone:p,p_phone_hash:phoneHash,p_note:note,p_items:items,p_payment_method:pay,p_idempotency_key:idem,p_tracking_token_hash:tokenHash,p_order_type:orderType,p_delivery_zone_id:deliveryZoneId,p_delivery_address:deliveryAddress,p_delivery_latitude:deliveryLatitude,p_delivery_longitude:deliveryLongitude})});
  if(!d?.ok||!d.order_no)throw new Error("لم يتم حفظ الطلب بصورة صحيحة.");
- return res({ok:true,order_no:d.order_no,branch_code:branchCode,status:d.status,items:d.items||[],subtotal:Number(d.subtotal),service_rate:Number(d.service_rate),service_amount:Number(d.service_amount),tax_rate:Number(d.tax_rate),tax_amount:Number(d.tax_amount),total:Number(d.total),created_at:d.created_at,tracking_token:token},201)
+ return res({ok:true,order_no:d.order_no,branch_code:branchCode,status:d.status,order_type:d.order_type||orderType,delivery_zone_id:d.delivery_zone_id||null,delivery_fee:Number(d.delivery_fee||0),items:d.items||[],subtotal:Number(d.subtotal),service_rate:Number(d.service_rate),service_amount:Number(d.service_amount),tax_rate:Number(d.tax_rate),tax_amount:Number(d.tax_amount),total:Number(d.total),created_at:d.created_at,tracking_token:token},201)
 }
 async function track(b:any){
  const no=String(b.order_no||"").trim(),token=String(b.tracking_token||"").trim();if(!/^WEB-(KA|SH)-[0-9]{6}$/.test(no)||token.length<20||token.length>100)return res({ok:false,error:"رقم الطلب أو رمز التتبع غير صحيح."},400);
