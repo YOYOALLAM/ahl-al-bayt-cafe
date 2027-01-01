@@ -45,8 +45,8 @@ test('branch managers are kept out of owner-only inventory transfers and global 
 });
 
 test('all inline POS scripts parse successfully without executing browser code', () => {
-  const scripts = [...pos.matchAll(/<script\\b([^>]*)>([\\s\\S]*?)<\\/script>/gi)]
-    .filter((match) => !/\\bsrc\\s*=/.test(match[1]) && match[2].trim());
+  const scripts = [...pos.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/gi)]
+    .filter((match) => !/\bsrc\s*=/.test(match[1]) && match[2].trim());
   assert.ok(scripts.length > 10, 'POS must retain its modular inline script set');
   scripts.forEach((match, index) => {
     assert.doesNotThrow(
