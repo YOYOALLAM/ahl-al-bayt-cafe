@@ -3078,7 +3078,7 @@ if($('cloudPushOnly'))$('cloudPushOnly').onclick=()=>cloudSyncNow('push').catch(
  async function refresh(){const button=$v8('mgmtRefresh');button.disabled=true;button.textContent='جارٍ التحديث…';try{if(cloudClient&&cloudSession){await cloudSyncNow('pull',true);toast('تم سحب أحدث البيانات المسموح بها من Supabase.');}else toast('تم تحديث عرض البيانات المحلية. فعّل الربط السحابي لتحديث بيانات الأجهزة الأخرى.');renderAll();}catch(e){toast('تعذر التحديث السحابي: '+(e.message||'خطأ غير معروف'));renderManagement();}finally{button.disabled=false;button.textContent='↻ تحديث البيانات';}}
  const _oldRenderAllV8=renderAll;renderAll=function(){_oldRenderAllV8();renderManagement();};
  const _oldPageTitleV8=pageTitle;pageTitle=function(id){return id==='management'?'مركز الإدارة الذكي':_oldPageTitleV8(id)};
- if(!ALL_ROLE_PAGES.includes('management'))ALL_ROLE_PAGES.push('management');ROLE_PAGES.owner=ALL_ROLE_PAGES;delete ROLE_PAGES.manager;delete ROLE_NAMES.manager;
+ if(!ALL_ROLE_PAGES.includes('management'))ALL_ROLE_PAGES.push('management');ROLE_PAGES.owner=ALL_ROLE_PAGES;ROLE_PAGES.manager=(ROLE_PAGES.manager||[]).filter(id=>id!=='management');ROLE_NAMES.manager='مدير الفرع';
  $v8('mgmtPeriod').addEventListener('change',renderManagement);$v8('mgmtBranch').addEventListener('change',renderManagement);$v8('mgmtAuditSearch').addEventListener('input',renderAudit);$v8('mgmtAuditBranch').addEventListener('change',renderAudit);$v8('mgmtAuditRange').addEventListener('change',renderAudit);$v8('mgmtRefresh').addEventListener('click',refresh);$v8('mgmtBranchExport').addEventListener('click',exportManagementCsv);$v8('mgmtAuditExport').addEventListener('click',exportAuditCsv);
  renderManagement();
 })();
