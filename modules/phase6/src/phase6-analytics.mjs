@@ -192,6 +192,15 @@ export function buildAnalytics(input = {}, options = {}) {
   const filteredAttendance = filterOperationalRows(attendance, selectedBranch, from, to, ['checkInAt','check_in_at','date','createdAt','created_at']);
   const filteredShifts = filterOperationalRows(shifts, selectedBranch, from, to, ['openedAt','startedAt','startAt','date','createdAt','created_at']);
   const filteredMaintenance = filterOperationalRows(maintenanceTickets, selectedBranch, from, to, ['openedAt','createdAt','created_at','date']);
+  const allOperationalRowsInPeriod = [
+    ...filterOperationalRows(expenses,null,from,to,['date','createdAt','created_at','timestamp']),
+    ...filterOperationalRows(purchases,null,from,to,['date','createdAt','created_at','timestamp']),
+    ...filterOperationalRows(cashMovements,null,from,to,['date','createdAt','created_at','at','timestamp']),
+    ...filterOperationalRows(reservations,null,from,to,['startAt','start_at','date','createdAt','created_at']),
+    ...filterOperationalRows(attendance,null,from,to,['checkInAt','check_in_at','date','createdAt','created_at']),
+    ...filterOperationalRows(shifts,null,from,to,['openedAt','startedAt','startAt','date','createdAt','created_at']),
+    ...filterOperationalRows(maintenanceTickets,null,from,to,['openedAt','createdAt','created_at','date']),
+  ];
 
   const normalizedInvoices = invoices.map((invoice) => {
     const date = invoiceDate(invoice);
@@ -391,10 +400,11 @@ export function buildAnalytics(input = {}, options = {}) {
     const closed = Boolean(row.closedAt || row.closed_at || ['closed','completed','مغلقة','مغلق'].includes(String(row.status || '').toLowerCase()));
     if (closed) acc.closed += 1; else acc.open += 1;
     const variance = firstNumber(row.variance,row.cashVariance,row.difference);
-    if (variance !== null) acc.variance += variance;
+    if (variance !== null) { acc.variance += variance; acc.varianceAbs += Math.abs(variance); }
     return acc;
-  }, { total: 0, open: 0, closed: 0, variance: 0 });
+  }, { total: 0, open: 0, closed: 0, variance: 0, varianceAbs: 0 });
   shiftStats.variance = roundMoney(shiftStats.variance);
+  shiftStats.varianceAbs = roundMoney(shiftStats.varianceAbs);
 
   let maintenanceOpen = 0, maintenanceCompleted = 0, maintenanceActualCost = 0, maintenancePaid = 0;
   for (const row of filteredMaintenance) {
@@ -431,7 +441,7 @@ export function buildAnalytics(input = {}, options = {}) {
     attendanceRows: filteredAttendance.length,
     shiftRows: filteredShifts.length,
     maintenanceRows: filteredMaintenance.length,
-    operationRowsMissingBranch: [...filteredExpenses,...filteredPurchases,...filteredCashMovements,...filteredReservations,...filteredAttendance,...filteredShifts,...filteredMaintenance].filter((row) => !validBranch(row.branch || row.branchCode || row.branch_code)).length,
+    operationRowsMissingBranch: allOperationalRowsInPeriod.filter((row) => !validBranch(row.branch || row.branchCode || row.branch_code)).length,
   };
 
   const result = {
@@ -467,7 +477,7 @@ export function buildAnalytics(input = {}, options = {}) {
       attendanceHours: roundMoney(attendanceMinutes/60),
       openAttendanceRecords: attendanceOpen,
       openShifts: shiftStats.open,
-      cashVariance: shiftStats.variance,
+      cashVariance: shiftStats.varianceAbs,
       openMaintenanceTickets: maintenanceOpen,
       maintenanceActualCost,
       maintenanceOutstanding,
