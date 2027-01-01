@@ -407,27 +407,7 @@ body.p7-high-contrast .p7-page p,body.p7-high-contrast .p7-page small,body.p7-hi
 .ahl-menu-poster-cta{display:flex;align-items:center;gap:18px;padding:18px 20px;margin-top:22px;border:1px solid rgba(215,181,109,.42);border-radius:20px;background:linear-gradient(120deg,rgba(45,29,18,.96),rgba(16,10,7,.98));box-shadow:0 18px 46px rgba(0,0,0,.22)}.ahl-menu-poster-cta div{flex:1;display:grid;gap:4px}.ahl-menu-poster-cta b{color:#f0d99c;font-size:15px}.ahl-menu-poster-cta span{color:#b7ad9b;font-size:11px}.ahl-menu-poster-cta a{padding:10px 15px;border:1px solid #d7b56d;border-radius:999px;color:#f0d99c;font-size:11px;font-weight:800}.ahl-menu-poster-cta img{width:80px;height:80px;object-fit:contain;background:#fffdf7;padding:5px;border-radius:9px}@media(max-width:620px){.ahl-menu-poster-cta{gap:9px;padding:13px}.ahl-menu-poster-cta a{font-size:10px;padding:9px}.ahl-menu-poster-cta img{width:64px;height:64px}}
 </style>
 <meta name="referrer" content="strict-origin-when-cross-origin">
-<style id="ahl-brand-system">
-:root{--bg:#102D3B;--bg2:#173746;--panel:#1B3D4C;--panel2:#224A5A;--text:#F4F4EF;--muted:#B9C8CB;--accent:#D0B36E;--accent2:#E5E5DC;--line:rgba(208,179,110,.28);--shadow:0 22px 60px rgba(3,17,24,.35)}
-body.light{--bg:#E5E5DC;--bg2:#F0F0E9;--panel:#F8F8F2;--panel2:#D9E0DF;--text:#183846;--muted:#52666D;--accent:#A98745;--accent2:#244D63;--line:rgba(36,77,99,.2)}
-.announcement{background:linear-gradient(90deg,#173746,#244D63,#173746);border-bottom-color:rgba(208,179,110,.35)}
-.hero:before{background:radial-gradient(ellipse at 74% 44%,rgba(208,179,110,.22),transparent 30%),radial-gradient(ellipse at 82% 65%,rgba(36,77,99,.35),transparent 48%),linear-gradient(115deg,var(--bg) 8%,var(--bg2) 56%,#102D3B 100%)}
-.hero:after{border-color:rgba(208,179,110,.19)}
-.c6-menu-art{isolation:isolate;background:#173746!important}
-.c6-menu-photo{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:center;z-index:0;transition:transform .45s ease}
-.menu-item:hover .c6-menu-photo{transform:scale(1.045)}
-.c6-menu-art:before,.c6-menu-art:after{z-index:1;pointer-events:none}
-.c6-photo-shade{position:absolute;inset:0;z-index:2;background:linear-gradient(180deg,rgba(9,30,40,.02),rgba(9,30,40,.18) 58%,rgba(9,30,40,.72))}
-.c6-menu-art small{z-index:3;text-shadow:0 2px 8px rgba(0,0,0,.75)}
-.c6-product-art{background:linear-gradient(145deg,#244D63,#102D3B)!important}
-.c6-product-art img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:center}
-.c6-product-art:before,.c6-product-art:after{z-index:1;pointer-events:none}
-.c6-product-art i{z-index:2}
-.c6-product-dialog{border-color:rgba(208,179,110,.48)}
-.primary-btn{background:linear-gradient(120deg,#B8944E,#D0B36E,#E5D2A1);color:#183846}
-.pill-btn{border-color:var(--accent);color:var(--accent2)}
-@media(prefers-reduced-motion:reduce){.c6-menu-photo{transition:none}}
-</style>
+
 </head>
 <body>
 <div class="announcement" id="announcement">تجربة أهل البيت… حيث تبدأ لحظات القهوة الجميلة</div>
@@ -2722,5 +2702,26 @@ $('opsBranch')?.addEventListener('change',()=>{if(active)render()});
 $('opsResetBtn')?.addEventListener('click',()=>{if(active){active='';side.querySelectorAll('[data-p10tab]').forEach(b=>b.classList.remove('active'))}});
 })();
 </script>
+<style id="ahl-brand-system">
+:root{--bg:#102D3B;--bg2:#173746;--panel:#1B3D4C;--panel2:#224A5A;--text:#F4F4EF;--muted:#B9C8CB;--accent:#D0B36E;--accent2:#E5E5DC;--line:rgba(208,179,110,.28);--shadow:0 22px 60px rgba(3,17,24,.35)}
+body.light{--bg:#E5E5DC;--bg2:#F0F0E9;--panel:#F8F8F2;--panel2:#D9E0DF;--text:#183846;--muted:#52666D;--accent:#A98745;--accent2:#244D63;--line:rgba(36,77,99,.2)}
+.announcement{background:linear-gradient(90deg,#173746,#244D63,#173746);border-bottom-color:rgba(208,179,110,.35)}
+.hero:before{background:radial-gradient(ellipse at 74% 44%,rgba(208,179,110,.22),transparent 30%),radial-gradient(ellipse at 82% 65%,rgba(36,77,99,.35),transparent 48%),linear-gradient(115deg,var(--bg) 8%,var(--bg2) 56%,#102D3B 100%)}
+.hero:after{border-color:rgba(208,179,110,.19)}
+.c6-menu-art{isolation:isolate;background:#173746!important}
+.c6-menu-photo{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:center;z-index:0;transition:transform .45s ease}
+.menu-item:hover .c6-menu-photo{transform:scale(1.045)}
+.c6-menu-art:before,.c6-menu-art:after{z-index:1;pointer-events:none}
+.c6-photo-shade{position:absolute;inset:0;z-index:2;background:linear-gradient(180deg,rgba(9,30,40,.02),rgba(9,30,40,.18) 58%,rgba(9,30,40,.72))}
+.c6-menu-art small{z-index:3;text-shadow:0 2px 8px rgba(0,0,0,.75)}
+.c6-product-art{background:linear-gradient(145deg,#244D63,#102D3B)!important}
+.c6-product-art img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:center}
+.c6-product-art:before,.c6-product-art:after{z-index:1;pointer-events:none}
+.c6-product-art i{z-index:2}
+.c6-product-dialog{border-color:rgba(208,179,110,.48)}
+.primary-btn{background:linear-gradient(120deg,#B8944E,#D0B36E,#E5D2A1);color:#183846}
+.pill-btn{border-color:var(--accent);color:var(--accent2)}
+@media(prefers-reduced-motion:reduce){.c6-menu-photo{transition:none}}
+</style>
 </body>
 </html>
