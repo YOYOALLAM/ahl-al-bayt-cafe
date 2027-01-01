@@ -60,6 +60,41 @@ function rowsFor(input, key, entity) {
   return extractSyncRows(input, entity);
 }
 
+function operationDate(row, fields) {
+  for (const field of fields) {
+    const date = normalizeDate(row?.[field]);
+    if (date) return date;
+  }
+  return null;
+}
+
+function filterOperationalRows(rows, selectedBranch, from, to, dateFields) {
+  return asArray(rows).filter((row) => {
+    const branch = validBranch(row?.branch || row?.branchCode || row?.branch_code);
+    if (selectedBranch && branch !== selectedBranch) return false;
+    const day = operationDate(row, dateFields) ? cairoDayKey(operationDate(row, dateFields)) : null;
+    if (from && (!day || day < from)) return false;
+    if (to && (!day || day > to)) return false;
+    return true;
+  });
+}
+
+function sumAmounts(rows, fields) {
+  return roundMoney(asArray(rows).reduce((sum, row) => sum + (firstNumber(...fields.map((field) => row?.[field])) ?? 0), 0));
+}
+
+function groupAmounts(rows, keyFields, amountFields) {
+  const map = new Map();
+  for (const row of asArray(rows)) {
+    const key = String(keyFields.map((field) => row?.[field]).find((value) => value !== null && value !== undefined && value !== '') || 'غير محدد');
+    const current = map.get(key) || { label: key, count: 0, amount: 0 };
+    current.count += 1;
+    current.amount += firstNumber(...amountFields.map((field) => row?.[field])) ?? 0;
+    map.set(key, current);
+  }
+  return [...map.values()].map((row) => ({ ...row, amount: roundMoney(row.amount) })).sort((a, b) => b.amount - a.amount);
+}
+
 function isExcludedInvoice(invoice) {
   if (!invoice || invoice.voided === true || invoice.removed === true || invoice.deleted === true || invoice.mergedInto || invoice.splitParent || invoice.splitFrom || invoice.parentSplit || invoice.mergedFrom || invoice.refundStatus === 'confirmed_manual') return true;
   const status = String(invoice.status || invoice.state || '').toLowerCase();
