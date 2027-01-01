@@ -32,8 +32,7 @@ test('database GLOBAL sync reads are role-scoped and managers have no GLOBAL acc
   assert.match(globalScopeMigration, /m\\.role = 'cashier'/);
   assert.match(globalScopeMigration, /m\\.role = 'kitchen'/);
   assert.match(globalScopeMigration, /WHEN 'manager' THEN[\\s\\S]*m\\.branch_code = p_branch_code/);
-  assert.match(pos, /manager:new Set\\(\\[\\]\\)/);
-  assert.match(pos, /manager:\\[\\]/);
+  assert.ok(pos.includes('manager:new Set(),'), 'front-end manager global read allowlist must remain empty');
 });
 
 test('branch managers cannot sync GLOBAL records or another branch', () => {
