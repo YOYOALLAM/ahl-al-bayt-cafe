@@ -1782,10 +1782,12 @@ const escText=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>
 const originalAuthSetPassword=authSetStoredPassword;
 const staffPolicy='staff-pin4-v62';
 const ownerPolicy='esa-alpha-num-v62';
-const staffRoles=['cashier','kitchen','delivery'];
-const pageRoles={owner:ALL_ROLE_PAGES,cashier:['cashier','invoices'],kitchen:['kitchen'],delivery:['delivery']};
-ROLE_PAGES.owner=ALL_ROLE_PAGES;ROLE_PAGES.cashier=pageRoles.cashier;ROLE_PAGES.kitchen=pageRoles.kitchen;ROLE_PAGES.delivery=pageRoles.delivery;delete ROLE_PAGES.manager;
-ROLE_NAMES.owner='مالك النظام · E.S.A';ROLE_NAMES.cashier='كاشير';ROLE_NAMES.kitchen='تحضير';ROLE_NAMES.delivery='مندوب توصيل';delete ROLE_NAMES.manager;
+const staffRoles=['cashier','kitchen','delivery','manager'];
+const managerPages=ALL_ROLE_PAGES.filter(id=>!['branches','users','suppliers','coupons','qrmenu','advisor','cloud','settings'].includes(id));
+managerPages.push('attendance','reservations','supplierPayments','cashMovements','cashHandovers','maintenanceTickets','deliveryZones','deliveryCollections','purchases');
+const pageRoles={owner:ALL_ROLE_PAGES,manager:managerPages,cashier:['cashier','invoices'],kitchen:['kitchen'],delivery:['delivery']};
+ROLE_PAGES.owner=ALL_ROLE_PAGES;ROLE_PAGES.manager=pageRoles.manager;ROLE_PAGES.cashier=pageRoles.cashier;ROLE_PAGES.kitchen=pageRoles.kitchen;ROLE_PAGES.delivery=pageRoles.delivery;
+ROLE_NAMES.owner='مالك النظام · E.S.A';ROLE_NAMES.manager='مدير الفرع';ROLE_NAMES.cashier='كاشير';ROLE_NAMES.kitchen='تحضير';ROLE_NAMES.delivery='مندوب توصيل';
 const allowedRole=r=>r==='owner'||staffRoles.includes(r);
 function addAudit(action,entity,details,branchName){try{window.ahlAuditEvent?.(action,entity,details,branchName||branch())}catch(e){console.warn('audit event failed',e)}}
 
@@ -1799,7 +1801,7 @@ function migrateIdentity(){
  if(owner.passwordPolicyVersion!==ownerPolicy){owner.mustChangePassword=true;owner.passwordPolicyVersion=ownerPolicy}
  for(const u of state.users){
   if(u===owner)continue;
-  if(u.role==='owner'||u.role==='manager'){
+  if(u.role==='owner'){
    u.legacyRole=u.role;u.role='legacy_admin_disabled';u.active=false;u.disabledReason='توحيد صلاحيات الإدارة في حساب مالك النظام E.S.A';
    if(!u.disabledAt)u.disabledAt=new Date().toISOString();
   }else if(staffRoles.includes(u.role)){
@@ -1883,13 +1885,13 @@ window.addUser=async function(){
  try{
   for(const other of state.users.filter(x=>x.active!==false&&x.role!=='owner'))if(await authMatches(other,pin))return toast('اختر رقمًا سريًا مختلفًا عن باقي الموظفين');
   let emp=state.employees.find(x=>x.active!==false&&x.name.trim().toLowerCase()===name.toLowerCase());
-  if(!emp){const defaultJob={cashier:'كاشير',kitchen:'باريستا',delivery:'مندوب توصيل'}[role];emp={id:'emp'+Date.now(),name,role:defaultJob,branch:b,phone:'',salary:0,active:true,createdAt:new Date().toISOString()};state.employees.push(emp)}else{emp.branch=b;if(role==='cashier')emp.role='كاشير';else if(role==='kitchen')emp.role='باريستا';else if(role==='delivery')emp.role='مندوب توصيل'}
+  if(!emp){const defaultJob={cashier:'كاشير',kitchen:'باريستا',delivery:'مندوب توصيل',manager:'مدير فرع'}[role];emp={id:'emp'+Date.now(),name,role:defaultJob,branch:b,phone:'',salary:0,active:true,createdAt:new Date().toISOString()};state.employees.push(emp)}else{emp.branch=b;if(role==='cashier')emp.role='كاشير';else if(role==='kitchen')emp.role='باريستا';else if(role==='delivery')emp.role='مندوب توصيل';else if(role==='manager')emp.role='مدير فرع'}
   const user={id:'USR-'+Date.now()+'-'+Math.random().toString(36).slice(2,6),name,role,branch:b,employeeId:emp.id,active:true,createdAt:new Date().toISOString(),passwordPolicyVersion:staffPolicy};
   await originalAuthSetPassword(user,pin);state.users.push(user);saveState();$('userName').value='';$('userPin').value='';renderUsers();renderEmployees();renderAuth();addAudit('إنشاء حساب موظف','مستخدم',name+' · '+(ROLE_NAMES[role]||role),b);toast('تم إنشاء حساب الموظف وربطه بملفه');
  }catch(e){toast(e.message||'تعذر إنشاء الحساب')}
 };
 const addUserButton=replaceControl('addUser');addUserButton?.addEventListener('click',()=>addUser());
-const addUserRole=$('userRole');if(addUserRole){addUserRole.innerHTML='<option value="cashier">كاشير</option><option value="kitchen">تحضير / باريستا</option><option value="delivery">مندوب توصيل</option>'}
+const addUserRole=$('userRole');if(addUserRole){addUserRole.innerHTML='<option value="cashier">كاشير</option><option value="kitchen">تحضير / باريستا</option><option value="delivery">مندوب توصيل</option><option value="manager">مدير فرع</option>'}
 const userPin=$('userPin');if(userPin){userPin.maxLength=4;userPin.minLength=4;userPin.inputMode='numeric';userPin.pattern='[0-9]{4}';userPin.addEventListener('input',()=>userPin.value=userPin.value.replace(/\D/g,'').slice(0,4))}
 window.renderUsers=function(){
  const body=$('userRows');if(!body)return;
@@ -2654,7 +2656,7 @@ const $=id=>document.getElementById(id);
 const SITE_URL='https://yoyoallam.github.io/ahl-al-bayt-cafe/';
 const BASELINE_KEY='ahlBaytCloudBaselineV71';
 const CLOUD_ROLE_READ={
- owner:'*',manager:[],
+ owner:'*',manager:['invoices','heldOrders','inventory','moves','recipes','employees','shifts','expenses','purchases','payroll','cafeTables','loyaltyLedger','supplierPayments','cashMovements','cashHandovers','attendance','maintenanceTickets','deliveryZones','deliveryCollections','reservations','auditLogs','notifications'],
  cashier:['invoices','heldOrders','cafeTables','attendance','shifts','inventory','moves','cashHandovers','recipes'],
  kitchen:['invoices','heldOrders','attendance','shifts','cashHandovers'],
  delivery:['invoices','deliveryZones','deliveryCollections','attendance','shifts','cashHandovers']
@@ -2667,12 +2669,14 @@ const isSelfAttendance=(m,entity,payload)=>entity==='attendance'&&!!m.employee_k
 
 const phaseCollections={attendance:'branch',cashHandovers:'branch',cashMovements:'branch',reservations:'branch',supplierPayments:'branch',maintenanceTickets:'branch',deliveryZones:'branch',deliveryCollections:'branch'};
 for(const [k,v] of Object.entries(phaseCollections)){CLOUD_COLLECTIONS[k]=v;if(!CLOUD_ARRAYS.includes(k))CLOUD_ARRAYS.push(k)}
-function membershipMatchesScope(m,scope){return m.active!==false&&m.role!=='manager'&&(scope==='GLOBAL'||m.branch_code==='*'||m.branch_code===scope)}
+const MANAGER_BRANCH_ENTITIES=new Set(['invoices','heldOrders','inventory','moves','recipes','employees','shifts','expenses','purchases','payroll','cafeTables','loyaltyLedger','supplierPayments','cashMovements','cashHandovers','attendance','maintenanceTickets','deliveryZones','deliveryCollections','reservations','auditLogs','notifications']);
+function membershipMatchesScope(m,scope){return m.active!==false&&(m.role==='manager'?(scope!=='GLOBAL'&&m.branch_code===scope):(scope==='GLOBAL'||m.branch_code==='*'||m.branch_code===scope))}
 function canReadRow(scope,entity,payload){
  return cloudMemberships.some(m=>{
   if(!membershipMatchesScope(m,scope))return false;
   if(scope==='GLOBAL')return (GLOBAL_READ_BY_ROLE[m.role]||new Set()).has(entity);
   if(m.role==='owner')return true;
+  if(m.role==='manager')return MANAGER_BRANCH_ENTITIES.has(entity);
   if(m.role==='cashier'){const own=asText(m.employee_key);return ['invoices','heldOrders','cafeTables','inventory','loyaltyLedger','recipes'].includes(entity)|| (entity==='moves'&&(payload?.type==='خصم وصفة'||payload?.type==='خصم مشروب')&&String(payload?.note||'').startsWith('فاتورة ')) || isSelfAttendance(m,entity,payload) || ((entity==='shifts')&&asText(payload?.employeeId)===own) || ((entity==='cashHandovers')&&(asText(payload?.fromEmployeeId)===own||asText(payload?.toEmployeeId)===own));}
   if(m.role==='kitchen'){const own=asText(m.employee_key);return ['invoices','heldOrders'].includes(entity)||isSelfAttendance(m,entity,payload)||(entity==='shifts'&&asText(payload?.employeeId)===own)||(entity==='cashHandovers'&&(asText(payload?.fromEmployeeId)===own||asText(payload?.toEmployeeId)===own));}
   if(m.role==='delivery'){
@@ -2690,6 +2694,7 @@ function canWriteRow(scope,entity,payload){
  return cloudMemberships.some(m=>{
   if(!membershipMatchesScope(m,scope)||scope==='GLOBAL')return false;
   if(m.role==='owner')return true;
+  if(m.role==='manager')return MANAGER_BRANCH_ENTITIES.has(entity);
   if(m.role==='cashier'){const own=asText(m.employee_key);return ['heldOrders','cafeTables','inventory'].includes(entity)||isSelfAttendance(m,entity,payload)|| (entity==='cashHandovers'&&asText(payload?.toEmployeeId)===own&&payload?.status==='received');}
   if(m.role==='kitchen'){const own=asText(m.employee_key);return entity==='invoices'||isSelfAttendance(m,entity,payload)||(entity==='cashHandovers'&&asText(payload?.toEmployeeId)===own&&payload?.status==='received');}
   if(m.role==='delivery'){const own=asText(m.employee_key);return (entity==='invoices'&&(!asText(payload?.deliveryDriverId)||payload.deliveryDriverId===own))||(entity==='deliveryCollections'&&payload?.driverId===own)||isSelfAttendance(m,entity,payload)||(entity==='cashHandovers'&&asText(payload?.toEmployeeId)===own&&payload?.status==='received');}
@@ -2701,6 +2706,7 @@ function canInsertRow(scope,entity,payload){
   if(!membershipMatchesScope(m,scope))return false;
   if(scope==='GLOBAL')return m.role==='owner'||(entity==='customers'&&m.role==='cashier');
   if(m.role==='owner')return true;
+  if(m.role==='manager')return MANAGER_BRANCH_ENTITIES.has(entity);
   if(m.role==='cashier'){return ['invoices','heldOrders'].includes(entity)||(entity==='loyaltyLedger'&&['earn','purchase_record'].includes(payload?.type))||(entity==='moves'&&(payload?.type==='خصم وصفة'||payload?.type==='خصم مشروب')&&String(payload?.note||'').startsWith('فاتورة '))||isSelfAttendance(m,entity,payload);}
   if(m.role==='kitchen')return isSelfAttendance(m,entity,payload);
   if(m.role==='delivery')return (entity==='deliveryCollections'&&payload?.driverId===m.employee_key)||isSelfAttendance(m,entity,payload);
@@ -3773,8 +3779,8 @@ if($('cloudPushOnly'))$('cloudPushOnly').onclick=()=>cloudSyncNow('push').catch(
 <script id="v11_3_cloud_membership_approval">
 (()=>{'use strict';
  const $=id=>document.getElementById(id);
- const STAFF_ROLES_V113=['cashier','kitchen','delivery'];
- const ROLE_LABEL_V113={cashier:'كاشير',kitchen:'تحضير / باريستا',delivery:'مندوب توصيل'};
+ const STAFF_ROLES_V113=['cashier','kitchen','delivery','manager'];
+ const ROLE_LABEL_V113={cashier:'كاشير',kitchen:'تحضير / باريستا',delivery:'مندوب توصيل',manager:'مدير فرع'};
  const branchCodeV113=b=>b==='الشروق 2'?'EL_SHOROUK_2':b==='كفر العرب'?'KAFR_EL_ARAB':'';
  const branchNameV113=c=>c==='EL_SHOROUK_2'?'الشروق 2':c==='KAFR_EL_ARAB'?'كفر العرب':c;
  const statusV113=(msg,error=false)=>{const el=$('v113MembershipStatus');if(el){el.textContent=msg;el.style.color=error?'#ff9b9b':'var(--muted)'}};
@@ -3854,12 +3860,12 @@ if($('cloudPushOnly'))$('cloudPushOnly').onclick=()=>cloudSyncNow('push').catch(
 (()=>{'use strict';
  const $=id=>document.getElementById(id);
  const V12_BRANCH_NAME={KAFR_EL_ARAB:'كفر العرب',EL_SHOROUK_2:'الشروق 2'};
- const V12_JOB={cashier:'كاشير',kitchen:'باريستا',delivery:'مندوب توصيل'};
- const V12_ROLE={كاشير:'cashier',باريستا:'kitchen','مندوب توصيل':'delivery','مقدم خدمة':'cashier'};
+ const V12_JOB={cashier:'كاشير',kitchen:'باريستا',delivery:'مندوب توصيل',manager:'مدير فرع'};
+ const V12_ROLE={كاشير:'cashier',باريستا:'kitchen','مندوب توصيل':'delivery','مدير فرع':'manager','مقدم خدمة':'cashier'};
  function renderUserEmployeeLink(){
   const sel=$('userEmployeeLink');if(!sel)return;
   const old=sel.value;
-  const rows=(state.employees||[]).filter(e=>e.active!==false&&['كاشير','باريستا','مندوب توصيل'].includes(e.role));
+  const rows=(state.employees||[]).filter(e=>e.active!==false&&['كاشير','باريستا','مندوب توصيل','مدير فرع'].includes(e.role));
   sel.innerHTML='<option value="">اختر ملف موظف (اختياري)</option>'+rows.map(e=>`<option value="${esc(e.id)}">${esc(e.name)} · ${esc(e.role)} · ${esc(e.branch||'')}</option>`).join('');
   if(rows.some(e=>String(e.id)===old))sel.value=old;
  }
@@ -3897,7 +3903,7 @@ if($('cloudPushOnly'))$('cloudPushOnly').onclick=()=>cloudSyncNow('push').catch(
    const orgId=cloudConfig().orgId||CLOUD_ORG_DEFAULT;
    const {data,error}=await cloudClient.from('cafe_memberships').select('user_id,display_name,role,branch_code,employee_key,active').eq('org_id',orgId).eq('active',true);
    if(error)throw error;
-   const rows=(data||[]).filter(m=>['cashier','kitchen','delivery'].includes(m.role)&&m.employee_key&&V12_BRANCH_NAME[m.branch_code]);
+   const rows=(data||[]).filter(m=>['cashier','kitchen','delivery','manager'].includes(m.role)&&m.employee_key&&V12_BRANCH_NAME[m.branch_code]);
    let added=0,updated=0,skipped=0;
    for(const m of rows){
     const id=String(m.employee_key),name=String(m.display_name||'').trim(),branchName=V12_BRANCH_NAME[m.branch_code],job=V12_JOB[m.role];
