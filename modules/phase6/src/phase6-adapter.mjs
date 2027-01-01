@@ -47,6 +47,7 @@ export function buildPhase6FromPosState(state = {}, options = {}) {
  */
 export function buildPhase6FromSyncRecords(syncRows = [], options = {}) {
   const allowed = new Set(['invoices', 'inventory', 'moves', 'payroll', 'employees', 'inventoryCosts', 'invoiceCostSnapshots', 'webOrders', 'expenses', 'purchases', 'cashMovements', 'reservations', 'attendance', 'shifts', 'maintenanceTickets']);
+  if (options.includeCostData === false) { allowed.delete('inventoryCosts'); allowed.delete('invoiceCostSnapshots'); }
   const sanitized = syncRows.filter((row) => row && allowed.has(row.entity) && row.deleted !== true).map((row) => {
     const payload = { ...(row.payload || {}) };
     if (row.entity === 'invoices') {
