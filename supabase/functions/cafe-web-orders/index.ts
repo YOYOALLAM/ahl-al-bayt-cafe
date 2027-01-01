@@ -28,7 +28,7 @@ async function deliveryConfig(branchCode:string){
  const settings=await readOwnerSettings();
  const deliveryTaxMode=String(settings.deliveryFeeTaxMode||"unconfirmed");
  let deliveryZones:any[]=[];
- if(["KAFR_EL_ARAB","EL_SHOUROUK_2"].includes(branchCode)){
+ if(["KAFR_EL_ARAB","EL_SHOROUK_2"].includes(branchCode)){
   const q=new URLSearchParams({select:"record_key,payload",org_id:"eq."+ORG,branch_code:"eq."+branchCode,entity:"eq.deliveryZones",deleted:"eq.false",order:"record_key.asc",limit:"100"});
   const rows=await admin("/rest/v1/cafe_sync_records?"+q);
   deliveryZones=(Array.isArray(rows)?rows:[]).map((row:any)=>{
