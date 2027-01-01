@@ -38,7 +38,7 @@ async function webOrdersEnabled(){
 async function create(b:any){
  if(!(await webOrdersEnabled()))return res({ok:false,error:"الطلبات الإلكترونية متوقفة مؤقتًا حتى اعتماد إعدادات الخدمة والضريبة واختبار التشغيل."},423);
  const branch=String(b.branch_code||"");if(!["KAFR_EL_ARAB","EL_SHOUROUK_2","EL_SHOROUK_2"].includes(branch))return res({ok:false,error:"اختر فرعًا صحيحًا."},400);
- const branchCode=branch==="EL_SHOUROUK_2"?"EL_SHOUROUK_2":branch;
+ const branchCode=branch==="EL_SHOUROUK_2"?"EL_SHOROUK_2":branch;
  if(b.order_type&&b.order_type!=="pickup")return res({ok:false,error:"الطلبات المتاحة حاليًا للاستلام من الفرع فقط."},400);
  const name=String(b.customer_name||"").trim(),p=phone(b.phone),note=String(b.note||"").trim().slice(0,500),pay=String(b.payment_method||"cash_at_pickup"),idem=String(b.idempotency_key||"");
  if(name.length<2||name.length>80)return res({ok:false,error:"راجع اسم العميل."},400);
