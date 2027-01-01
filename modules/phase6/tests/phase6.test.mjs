@@ -8,7 +8,7 @@ import {
   exportAnalyticsCsv,
   PHASE6_BRANCHES,
 } from '../src/phase6-analytics.mjs';
-import { buildPhase6FromPosState, buildPhase6FromSyncRecords } from '../src/phase6-adapter.mjs';
+import { buildPhase6ActionPlan, buildPhase6FromPosState, buildPhase6FromSyncRecords } from '../src/phase6-adapter.mjs';
 
 const baseInvoices = [
   {
@@ -491,4 +491,14 @@ test('builds a prioritized operational action plan from observed data only', () 
   const answer = answerManagerQuestion('ماذا أفعل اليوم؟', result);
   assert.equal(answer.intent, 'action_plan');
   assert.ok(Array.isArray(answer.actions));
+});
+
+test('POS adapter exposes the operational action plan and exports known outstanding balances', () => {
+  const result = buildPhase6FromPosState({ invoices: baseInvoices.slice(0, 2), inventory });
+  const plan = buildPhase6ActionPlan(result);
+  const csv = exportAnalyticsCsv(result);
+  assert.ok(plan.actionCount > 0);
+  assert.equal(plan.branch, null);
+  assert.match(csv, /المبالغ المعروفة غير المحصلة/);
+  assert.match(csv, /220/);
 });
