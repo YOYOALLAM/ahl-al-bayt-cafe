@@ -764,6 +764,11 @@ export function buildOperationalActionPlan(analytics) {
       'استكمل التاريخ والفرع قبل إدخال السجلات في المقارنات أو التوقعات.');
   }
 
+  if ((q.operationRowsMissingDate ?? 0) > 0 || (q.operationRowsMissingBranch ?? 0) > 0) {
+    add('operation-data-quality', 'medium', 'data_quality', 'استكمل بيانات سجلات التشغيل',
+      `سجلات بلا تاريخ: ${q.operationRowsMissingDate ?? 0}، وبلا فرع معروف: ${q.operationRowsMissingBranch ?? 'غير متاح في نطاق الفرع'}.`,
+      'راجع سجلات المصروفات والمشتريات والخزينة والحجوزات والحضور والصيانة واستكمل الحقول الأساسية.');
+  }
   if (analytics.kpis.cashVariance > 0) {
     add('cash-variance-review', 'high', 'finance', 'راجع فروق الخزينة',
       `القيمة المطلقة لفروق الورديات المسجلة ${analytics.kpis.cashVariance} جنيه.`,
