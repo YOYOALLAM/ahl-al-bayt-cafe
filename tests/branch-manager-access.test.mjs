@@ -55,6 +55,8 @@ test('all inline POS scripts parse successfully without executing browser code',
   const scripts = [...pos.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/gi)]
     .filter((match) => !/\bsrc\s*=/.test(match[1]) && match[2].trim());
   assert.ok(scripts.length > 10, 'POS must retain its modular inline script set');
+  assert.ok(scripts.some((match) => match[1].includes('ahl-online-orders-kitchen-bridge')), 'online orders bridge must be a separate script');
+  assert.ok(pos.includes('render();<\\/script></body></html>`;'), 'generated public menu must close its document and template');
   scripts.forEach((match, index) => {
     let syntaxError = null;
     try { new vm.Script(match[2], { filename: `pos-inline-${index + 1}.js` }); }
