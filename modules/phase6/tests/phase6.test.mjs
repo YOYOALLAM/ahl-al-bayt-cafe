@@ -543,6 +543,7 @@ test('deep operations analytics respects branch and date scope across finance an
   assert.equal(result.kpis.cashVariance, 20);
   assert.equal(result.kpis.openMaintenanceTickets, 1);
   assert.equal(result.kpis.maintenanceOutstanding, 200);
+  assert.equal(result.dataQuality.maintenanceCostRows, 1);
   assert.equal(result.dataQuality.invoicesWithoutBranch, null);
   assert.equal(result.dataQuality.operationRowsMissingBranch, null);
   assert.equal(answerManagerQuestion('ما المصروفات؟', result).intent, 'expenses');
