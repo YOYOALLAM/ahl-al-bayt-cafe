@@ -911,6 +911,35 @@ tbody tr:last-child td{border-bottom:0}
 <div class="section-head"><div><div class="eyebrow">SMART BUSINESS INSIGHTS</div><h3>مستشار المبيعات الذكي</h3><p>تحليل تلقائي مبني على بيانات التطبيق لاستخراج تنبيهات وفرص تحسين.</p></div><button class="btn gold" id="refreshAdvice">إعادة التحليل</button></div>
 <div class="notice warning">هذا محلل قواعد محلي وليس نموذج ذكاء اصطناعي متصلًا بالإنترنت. نتائجه تعتمد على اكتمال بيانات الفواتير والمخزون والوصفات.</div>
 <div class="grid stats" id="advisorStats"></div><div class="v4-grid" id="advisorCards"></div>
+<div class="panel" id="advisorDeepPanel" style="margin-top:16px">
+ <div class="section-head"><div><div class="eyebrow">DEEP OPERATIONS INTELLIGENCE</div><h3 style="margin:4px 0">المساعد التحليلي المتقدم</h3><p class="panel-sub">تحليل المبيعات والتحصيل والمخزون والورديات والخصومات وجودة البيانات، مع خطة متابعة مرتبة بالأولوية.</p></div><span class="pill">محلي · خصوصية أولًا</span></div>
+ <div class="notice">يحلل بيانات التطبيق محليًا دون إرسال بيانات العملاء إلى خدمة خارجية. النتائج مبنية على قواعد ومؤشرات قابلة للتفسير، ولا تدّعي أنها نموذج لغوي خارجي أو توقع مضمون.</div>
+ <div class="fields">
+  <div class="field"><label>نطاق الفرع</label><select class="control" id="advisorBranchScope"><option value="all">الفرعان</option><option value="KAFR_EL_ARAB">كفر العرب</option><option value="EL_SHOROUK_2">الشروق 2</option></select></div>
+  <div class="field"><label>من تاريخ</label><input class="control" id="advisorFrom" type="date"/></div>
+  <div class="field"><label>إلى تاريخ</label><input class="control" id="advisorTo" type="date"/></div>
+ </div>
+ <div class="toolbar"><button class="btn gold" id="advisorDeepRefresh" type="button">تشغيل التحليل العميق</button><button class="btn outline" id="advisorDeepExport" type="button">تصدير التقرير CSV</button><span class="panel-sub" id="advisorDeepStatus" role="status">لم يتم تشغيل التحليل بعد.</span></div>
+ <div class="grid stats" id="advisorDeepStats"></div>
+ <div class="grid two" style="margin-top:14px">
+  <div class="panel"><h4>خطة المتابعة حسب الأولوية</h4><div id="advisorDeepActions" class="v4-grid"></div></div>
+  <div class="panel"><h4>تنبيهات وملاحظات البيانات</h4><div id="advisorDeepInsights" class="v4-grid"></div></div>
+ </div>
+ <div class="grid two" style="margin-top:14px">
+  <div class="panel"><h4>الأصناف الأعلى حركة</h4><div id="advisorDeepProducts" class="bar-list"></div></div>
+  <div class="panel"><h4>ساعات الذروة</h4><div id="advisorDeepHours" class="bar-list"></div></div>
+ </div>
+ <div class="grid two" style="margin-top:14px">
+  <div class="panel"><h4>طرق الدفع</h4><div id="advisorDeepPayments" class="bar-list"></div></div>
+  <div class="panel"><h4>أنواع الطلبات والتوقع</h4><div id="advisorDeepOrders" class="bar-list"></div><div id="advisorDeepForecast" class="notice" style="margin-top:10px"></div></div>
+ </div>
+ <div class="panel" style="margin-top:14px">
+  <h4>اسأل المساعد عن بيانات التشغيل</h4>
+  <div class="field"><label>اكتب سؤالك</label><textarea class="control" id="advisorDeepQuestion" rows="3" placeholder="مثال: ما المبالغ المستحقة؟ ما ساعات الذروة؟ ماذا أفعل اليوم؟"></textarea></div>
+  <div class="toolbar"><button class="btn gold" id="advisorDeepAsk" type="button">تحليل السؤال</button><button class="btn outline" type="button" data-deep-question="ماذا أفعل اليوم؟">أولويات اليوم</button><button class="btn outline" type="button" data-deep-question="ما المبالغ المستحقة؟">مراجعة التحصيل</button><button class="btn outline" type="button" data-deep-question="ما ساعات الذروة؟">ساعات الذروة</button></div>
+  <div id="advisorDeepAnswer" class="notice" style="margin-top:12px">شغّل التحليل أولًا، ثم اسأل عن المبيعات أو التحصيل أو الرواتب أو المخزون أو ساعات الذروة.</div>
+ </div>
+</div>
 </section>
 <section class="page" id="cloud">
 <div class="section-head"><div><div class="eyebrow">SECURE CLOUD · MULTI-BRANCH</div><h3>الربط السحابي والمزامنة الحية</h3><p>قاعدة بيانات مركزية، دخول حقيقي بالبريد وكلمة المرور، مزامنة محلية/سحابية، وتنبيه التغييرات بين الفرعين.</p></div><span class="pill" id="cloudStatusPill">غير متصل</span></div>
@@ -1783,7 +1812,7 @@ const originalAuthSetPassword=authSetStoredPassword;
 const staffPolicy='staff-pin4-v62';
 const ownerPolicy='esa-alpha-num-v62';
 const staffRoles=['cashier','kitchen','delivery','manager'];
-const managerPages=ALL_ROLE_PAGES.filter(id=>!['branches','users','customers','suppliers','coupons','qrmenu','advisor','cloud','settings'].includes(id));
+const managerPages=ALL_ROLE_PAGES.filter(id=>!['branches','users','customers','suppliers','coupons','qrmenu','cloud','settings'].includes(id));
 managerPages.push('attendance','reservations','supplierPayments','cashMovements','cashHandovers','maintenanceTickets','deliveryZones','deliveryCollections','purchases');
 const pageRoles={owner:ALL_ROLE_PAGES,manager:managerPages,cashier:['cashier','invoices'],kitchen:['kitchen'],delivery:['delivery']};
 ROLE_PAGES.owner=ALL_ROLE_PAGES;ROLE_PAGES.manager=pageRoles.manager;ROLE_PAGES.cashier=pageRoles.cashier;ROLE_PAGES.kitchen=pageRoles.kitchen;ROLE_PAGES.delivery=pageRoles.delivery;
@@ -1824,7 +1853,7 @@ window.applyPermissions=function(){
  $('logoutBtn').style.display=currentUser?'':'none';
  $('branchSelect').disabled=!!currentUser&&currentUser.role!=='owner';
  const managerBranch=currentUser?.role==='manager'?currentUser.branch:'';
- const branchScopedFilters=['invoiceBranchFilter','stockBranchFilter','reportBranch','attendanceBranchFilter','maintenanceBranchFilter','payrollBranch','kitchenBranch','deliveryBranch','msgBranchFilter','expenseFilter','shiftBranchFilter','shiftHistoryFilter','reservationBranchFilter','cashMovementBranchFilter'];
+ const branchScopedFilters=['invoiceBranchFilter','stockBranchFilter','reportBranch','attendanceBranchFilter','maintenanceBranchFilter','payrollBranch','kitchenBranch','deliveryBranch','msgBranchFilter','expenseFilter','shiftBranchFilter','shiftHistoryFilter','reservationBranchFilter','advisorBranchScope','cashMovementBranchFilter'];
  for(const id of branchScopedFilters){
   const el=$(id);if(!el)continue;
   if(managerBranch){
@@ -4246,5 +4275,101 @@ body{background-color:var(--bg);color:var(--text)}
 .ahl-online-orders-kitchen-bridge,.panel,.ops-content{border-color:var(--line)}
 button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline-color:var(--gold)}
 </style>
+<script id="ahl-deep-operations-advisor">
+(()=>{
+ 'use strict';
+ const $=id=>document.getElementById(id);
+ const html=value=>String(value??'').replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
+ const money=value=>Number.isFinite(Number(value))?new Intl.NumberFormat('ar-EG',{maximumFractionDigits:2}).format(Number(value))+' ج.م':'—';
+ let modulePromise=null,lastAnalytics=null,lastPlan=null,refreshing=false;
+ const loadModule=()=>modulePromise||(modulePromise=import('./modules/phase6/src/phase6-adapter.mjs'));
+ function setStatus(message,isError=false){const el=$('advisorDeepStatus');if(el){el.textContent=message;el.style.color=isError?'#ffc2b7':''}}
+ function scopeOptions(){
+  if(currentUser?.role==='manager')return currentUser.branch==='الشروق 2'?'EL_SHOROUK_2':'KAFR_EL_ARAB';
+  const value=$('advisorBranchScope')?.value||'all';
+  return value==='all'?undefined:value;
+ }
+ function setDefaultDates(){
+  const today=new Date(),from=new Date(today);from.setDate(from.getDate()-29);
+  if($('advisorTo')&&!$('advisorTo').value)$('advisorTo').value=today.toISOString().slice(0,10);
+  if($('advisorFrom')&&!$('advisorFrom').value)$('advisorFrom').value=from.toISOString().slice(0,10);
+ }
+ function listMarkup(rows,renderEmpty){
+  if(!rows?.length)return '<div class="empty">'+html(renderEmpty||'لا توجد بيانات ضمن النطاق المحدد.')+'</div>';
+  return rows.map(row=>'<div class="v4-card"><b>'+html(row.title||row.label||'')+'</b><p style="margin:7px 0;color:#c8d4d6;font-size:12px;line-height:1.8">'+html(row.reason||row.message||row.value||'')+'</p>'+(row.action?'<p style="margin:0;color:#D0B36E;font-size:12px;line-height:1.8">الإجراء: '+html(row.action)+'</p>':'')+'</div>').join('');
+ }
+ function renderRows(id,rows,empty){
+  const el=$(id);if(!el)return;
+  if(!rows?.length){el.innerHTML='<div class="empty">'+html(empty||'لا توجد بيانات.')+'</div>';return}
+  el.innerHTML=rows.map(row=>'<div class="bar-row"><span>'+html(row.label)+'</span><b>'+html(row.value)+'</b></div>').join('');
+ }
+ function renderAnalytics(analytics,plan){
+  const k=analytics.kpis,q=analytics.dataQuality;
+  $('advisorDeepStats').innerHTML=[
+   ['الفواتير',k.invoices,'🧾','في النطاق المحدد'],
+   ['صافي المبيعات',money(k.netSales),'💰','بعد الخصم وقبل الخدمة والضريبة'],
+   ['التحصيل المعروف',money(k.knownCollected),'✓','من حالات الدفع المعروفة'],
+   ['مبالغ غير محصلة',money(k.knownOutstanding),'◷','لا تشمل الحالات المجهولة'],
+   ['تنبيهات المخزون',analytics.inventory.lowStock.length,'⚠','عند الحد الأدنى أو أقل'],
+   ['تغطية التكلفة',(q.costCoveragePercent??0)+'%','◈','لقطات تكلفة الفواتير'],
+  ].map(x=>'<div class="stat-card"><span>'+html(x[0])+'</span><strong>'+html(x[1])+'</strong><small>'+html(x[3])+'</small></div>').join('');
+  const priorityLabel={high:'مرتفع',medium:'متوسط',low:'متابعة'};
+  $('advisorDeepActions').innerHTML=plan.actions.length?plan.actions.map(a=>'<div class="v4-card"><div class="toolbar" style="justify-content:space-between"><b>'+html(a.title)+'</b><span class="pill">'+priorityLabel[a.priority]+'</span></div><p>'+html(a.reason)+'</p><p style="color:#D0B36E">'+html(a.action)+'</p></div>').join(''):'<div class="empty">لا توجد نقاط متابعة آلية من البيانات الحالية.</div>';
+  $('advisorDeepInsights').innerHTML=listMarkup(analytics.insights.map(x=>({title:x.title,message:x.message,action:x.action})));
+  renderRows('advisorDeepProducts',analytics.topProducts.slice(0,8).map(x=>({label:x.productName,value:x.quantity+' وحدة · '+(x.revenue===null?'الإيراد غير مكتمل':money(x.revenue))})));
+  renderRows('advisorDeepHours',[...analytics.hourlySales].sort((a,b)=>b.invoices-a.invoices).slice(0,8).map(x=>({label:String(x.hour).padStart(2,'0')+':00',value:x.invoices+' فاتورة · '+money(x.netSales)})));
+  renderRows('advisorDeepPayments',analytics.paymentMix.map(x=>({label:x.label,value:x.invoices+' فاتورة · '+money(x.netSales)})));
+  const orderRows=analytics.orderTypes.map(x=>({label:x.label,value:x.invoices+' فاتورة · '+money(x.netSales)}));
+  renderRows('advisorDeepOrders',orderRows,'لا توجد أنواع طلبات مسجلة.');
+  $('advisorDeepForecast').textContent=analytics.forecast.eligible
+   ?'التوقع متاح بدرجة ثقة '+(analytics.forecast.confidence==='medium'?'متوسطة':'منخفضة')+'؛ الأيام السبعة القادمة: '+analytics.forecast.days.map(x=>x.date+' '+money(x.expectedSales)).join(' · ')
+   :'التوقع غير متاح: '+analytics.forecast.reason;
+  setStatus('تم التحليل · '+new Date(analytics.generatedAt).toLocaleString('ar-EG')+' · '+(analytics.filter.branch||'الفرعان'));
+ }
+ async function refresh(){
+  if(refreshing)return;
+  if(!currentUser){setStatus('سجّل الدخول أولًا.',true);return}
+  refreshing=true;const btn=$('advisorDeepRefresh');if(btn){btn.disabled=true;btn.textContent='جارٍ التحليل…'}
+  try{
+   setDefaultDates();
+   const from=$('advisorFrom')?.value||undefined,to=$('advisorTo')?.value||undefined;
+   if(from&&to&&from>to)throw new Error('تاريخ البداية يجب ألا يكون بعد تاريخ النهاية.');
+   const mod=await loadModule(),options={branch:scopeOptions(),from,to};
+   lastAnalytics=mod.buildPhase6FromPosState(state,options);
+   lastPlan=mod.buildPhase6ActionPlan(lastAnalytics);
+   renderAnalytics(lastAnalytics,lastPlan);
+   $('advisorDeepAnswer').textContent='تم تحديث التحليل. اكتب سؤالك الآن.';
+  }catch(error){setStatus(error?.message||'تعذر تشغيل التحليل.',true);$('advisorDeepAnswer').textContent=error?.message||'تعذر تشغيل التحليل.'}
+  finally{refreshing=false;if(btn){btn.disabled=false;btn.textContent='تشغيل التحليل العميق'}}
+ }
+ async function ask(){
+  try{
+   if(!lastAnalytics)await refresh();
+   if(!lastAnalytics)return;
+   const question=$('advisorDeepQuestion').value.trim();
+   const mod=await loadModule(),answer=mod.askPhase6Assistant(question,lastAnalytics);
+   const evidence=(answer.evidence||[]).map(x=>'<div class="bar-row"><span>'+html(x.label)+'</span><b>'+html(x.value)+'</b></div>').join('');
+   const actions=(answer.actions||[]).map(x=>'<div class="v4-card"><b>'+html(x.title)+'</b><p>'+html(x.reason)+'</p><p>'+html(x.action)+'</p></div>').join('');
+   $('advisorDeepAnswer').innerHTML='<h4>'+html(answer.title)+'</h4><p style="line-height:1.9">'+html(answer.answer)+'</p>'+(evidence?'<h5>الأدلة</h5>'+evidence:'')+actions+(answer.limitation?'<p class="panel-sub" style="margin-top:10px">حدود التحليل: '+html(answer.limitation)+'</p>':'');
+  }catch(error){$('advisorDeepAnswer').textContent=error?.message||'تعذر تحليل السؤال.'}
+ }
+ async function exportReport(){
+  try{if(!lastAnalytics)await refresh();if(!lastAnalytics)return;const mod=await loadModule(),csv=mod.exportPhase6Csv(lastAnalytics);downloadBlob(csv,'AHL-deep-operations-'+new Date().toISOString().slice(0,10)+'.csv','text/csv;charset=utf-8');}
+  catch(error){setStatus(error?.message||'تعذر تصدير التقرير.',true)}
+ }
+ $('advisorDeepRefresh')?.addEventListener('click',refresh);
+ $('advisorDeepAsk')?.addEventListener('click',ask);
+ $('advisorDeepExport')?.addEventListener('click',exportReport);
+ $('advisorDeepQuestion')?.addEventListener('keydown',event=>{if(event.key==='Enter'&&(event.ctrlKey||event.metaKey)){event.preventDefault();void ask()}});
+ $('advisorDeepPanel')?.addEventListener('click',event=>{const quick=event.target.closest('[data-deep-question]');if(quick){$('advisorDeepQuestion').value=quick.dataset.deepQuestion;void ask()}});
+ $('refreshAdvice')?.addEventListener('click',()=>{void refresh()});
+ const oldShowPage=window.showPage;
+ if(typeof oldShowPage==='function'&&!oldShowPage.__deepAdvisorWrapped){
+  const wrapped=function(id){const result=oldShowPage.apply(this,arguments);if(id==='advisor')setTimeout(()=>void refresh(),0);return result};
+  wrapped.__deepAdvisorWrapped=true;window.showPage=wrapped;
+ }
+ window.ahlDeepAdvisorRefresh=refresh;
+})();
+</script>
 </body>
 </html>
