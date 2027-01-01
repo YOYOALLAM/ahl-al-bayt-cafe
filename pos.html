@@ -2177,7 +2177,7 @@ if(typeof CLOUD_COLLECTIONS==='object'){
  for(const k of arrKeys)if(!CLOUD_ARRAYS.includes(k))CLOUD_ARRAYS.push(k);
 }
 if(!ROLE_PAGES.owner.includes('attendance'))ROLE_PAGES.owner.push('attendance');
-for(const r of ['cashier','kitchen','delivery']){ROLE_PAGES[r]=Array.from(new Set([...(ROLE_PAGES[r]||[]),'attendance']))}
+for(const r of ['cashier','kitchen','delivery','manager']){ROLE_PAGES[r]=Array.from(new Set([...(ROLE_PAGES[r]||[]),'attendance']))}
 const safeText=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const branchName=()=>currentUser?.role==='owner'?branch():(currentUser?.branch||branch());
 const minutesBetween=(a,b)=>Math.max(0,Math.round((new Date(b)-new Date(a))/60000));
@@ -2870,7 +2870,7 @@ cloudSyncNow=async function(mode='both',silent=false){
 
 // The invitation function is server-side. The browser only sends public employee metadata.
 function resolveLocalEmployeeUser(user){
- if(!user||user.isSystemOwner||user.active===false||!['cashier','kitchen','delivery'].includes(user.role))return null;
+ if(!user||user.isSystemOwner||user.active===false||!['cashier','kitchen','delivery','manager'].includes(user.role))return null;
  const emp=state.employees.find(e=>e.id===user.employeeId)||state.employees.find(e=>e.active!==false&&String(e.name||'').trim()===String(user.name||'').trim()&&e.branch===user.branch);
  const employeeKey=asText(user.employeeId||emp?.id),employeeBranch=asText(user.branch||emp?.branch);
  const branchCode=BRANCH_CODE(employeeBranch);
@@ -3466,7 +3466,7 @@ if($('cloudPushOnly'))$('cloudPushOnly').onclick=()=>cloudSyncNow('push').catch(
  }
 
  // Build a common bell entry and page shortcut for every active role.
- ['owner','cashier','kitchen','delivery'].forEach(role=>{if(Array.isArray(ROLE_PAGES[role])&&!ROLE_PAGES[role].includes('messages'))ROLE_PAGES[role].push('messages')});
+ ['owner','manager','cashier','kitchen','delivery'].forEach(role=>{if(Array.isArray(ROLE_PAGES[role])&&!ROLE_PAGES[role].includes('messages'))ROLE_PAGES[role].push('messages')});
  const nav=$91('mainNav');if(nav&&!nav.querySelector('[data-page="messages"]')){const b=document.createElement('button');b.type='button';b.dataset.page='messages';b.innerHTML='<span class="ico">♧</span>مراسلات الإدارة';b.addEventListener('click',openMessages91);nav.appendChild(b)}
  const top=document.querySelector('.topbar .top-actions');if(top&&!$91('messageBell')){const bell=document.createElement('button');bell.type='button';bell.className='btn tiny outline v91-bell';bell.id='messageBell';bell.setAttribute('aria-label','مركز المراسلات');bell.innerHTML='<span aria-hidden="true">🔔</span><span>المراسلات</span><i id="messageBellCount" class="v91-bell-count" style="display:none">0</i>';bell.addEventListener('click',openMessages91);const save=$91('saveState');top.insertBefore(bell,save||top.firstChild)}
  if(!$91('messages')){const page=document.createElement('section');page.className='page';page.id='messages';(document.querySelector('.content')||document.querySelector('main')).appendChild(page)}
@@ -4011,7 +4011,7 @@ renderFinance14();
  // Owner-only access to the new local operations register.
  if(Array.isArray(ALL_ROLE_PAGES)&&!ALL_ROLE_PAGES.includes('freeops'))ALL_ROLE_PAGES.push('freeops');
  if(Array.isArray(ALL_ROLE_PAGES)&&!ALL_ROLE_PAGES.includes('staffmenu'))ALL_ROLE_PAGES.push('staffmenu');
- ['cashier','kitchen','delivery'].forEach(role=>{if(Array.isArray(ROLE_PAGES[role])&&!ROLE_PAGES[role].includes('staffmenu'))ROLE_PAGES[role].push('staffmenu')});
+ ['manager','cashier','kitchen','delivery'].forEach(role=>{if(Array.isArray(ROLE_PAGES[role])&&!ROLE_PAGES[role].includes('staffmenu'))ROLE_PAGES[role].push('staffmenu')});
  if(ROLE_PAGES?.owner&&!ROLE_PAGES.owner.includes('freeops'))ROLE_PAGES.owner.push('freeops');
  const oldTitle=window.pageTitle;
  window.pageTitle=function(id){if(id==='freeops')return 'مركز السلامة والتطوير المجاني';return oldTitle?oldTitle(id):String(id)};
