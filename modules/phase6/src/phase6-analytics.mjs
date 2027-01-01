@@ -616,7 +616,7 @@ export function buildInsights(analytics) {
       id: 'profitability-data-gap', severity: 'warning', category: 'finance',
       title: 'الربحية غير قابلة للحساب بعد',
       message: 'تكلفة المخزون ولقطات تكلفة الفواتير غير متوفرة؛ لذلك لا يظهر النظام مجمل الربح أو هامش الربح.',
-      action: 'استكمل تكلفة المكونات ووثّق تكلفة الأصناف قبل اعتماد تقارير الربحية.',
+      action: 'استكمل تكلفة المكونات ووثّق تكلفة الأصناف من حساب المالك المخوّل قبل اعتماد تقارير الربحية.',
     });
   }
   if (q.validInvoices < 20) {
@@ -730,7 +730,7 @@ export function buildOperationalActionPlan(analytics) {
   if (analytics.kpis.grossProfit === null) {
     add('complete-cost-data', 'high', 'finance', 'أكمل بيانات التكلفة قبل اعتماد الربحية',
       `تغطية تكلفة الفواتير الحالية ${analytics.dataQuality.costCoveragePercent ?? 0}%.`,
-      'أكمل تكلفة المكونات ولقطات تكلفة الفواتير؛ لا تعتمد هامش ربح غير مكتمل.',
+      'أكمل تكلفة المكونات ولقطات تكلفة الفواتير من حساب المالك المخوّل؛ لا تعتمد هامش ربح غير مكتمل.',
       [{ label: 'لقطات التكلفة', value: q.invoiceCostSnapshotRows ?? 0 }, { label: 'فواتير صالحة', value: q.validInvoices ?? 0 }]);
   }
 
@@ -890,7 +890,7 @@ export function answerManagerQuestion(question, analytics) {
     return {
       intent: 'data_quality', title: 'جودة البيانات',
       answer: `فواتير صالحة ${analytics.dataQuality.validInvoices}، بلا تاريخ ${analytics.dataQuality.invoicesWithoutDate}، بلا فرع ${analytics.dataQuality.invoicesWithoutBranch ?? 'غير متاح في نطاق الفرع'}، وحالة دفع غير مؤكدة ${analytics.dataQuality.invoicesWithUnknownPaymentState}.`,
-      evidence: Object.entries(analytics.dataQuality).map(([label, value]) => ({ label, value })),
+      evidence: Object.entries(analytics.dataQuality).map(([label, value]) => ({ label, value: value === null ? 'غير متاح في نطاق الفرع' : value })),
       limitation: 'التحليل يصف السجلات المتاحة فقط؛ لا يثبت اكتمال كل العمليات التي تمت فعليًا في الفرع.',
     };
   }
