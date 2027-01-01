@@ -1823,6 +1823,24 @@ window.applyPermissions=function(){
  $('activeUserBadge').textContent=currentUser?`${currentUser.name} · ${ROLE_NAMES[currentUser.role]||'موظف'}`:'غير مسجل';
  $('logoutBtn').style.display=currentUser?'':'none';
  $('branchSelect').disabled=!!currentUser&&currentUser.role!=='owner';
+ const managerBranch=currentUser?.role==='manager'?currentUser.branch:'';
+ const branchScopedFilters=['invoiceBranchFilter','stockBranchFilter','reportBranch','attendanceBranchFilter','maintenanceBranchFilter','payrollBranch','kitchenBranch','deliveryBranch','msgBranchFilter','expenseFilter','shiftBranchFilter','reservationBranchFilter','cashMovementBranchFilter'];
+ for(const id of branchScopedFilters){
+  const el=$(id);if(!el)continue;
+  if(managerBranch){
+   const code=managerBranch==='الشروق 2'?'EL_SHOUROUK_2':'KAFR_EL_ARAB';
+   const opts=Array.from(el.options||[]);
+   const exact=opts.find(o=>o.value===managerBranch||o.value===code||o.textContent.trim()===managerBranch);
+   const current=opts.find(o=>o.value==='current'||o.textContent.trim()==='الفرع الحالي');
+   if(exact)el.value=exact.value;else if(current)el.value=current.value;
+   el.dataset.managerBranchLock='1';el.disabled=true;
+  }else if(el.dataset.managerBranchLock==='1'){el.disabled=false;delete el.dataset.managerBranchLock}
+ }
+ const empBranchControl=$('empBranch');
+ if(empBranchControl){
+  if(managerBranch){const option=Array.from(empBranchControl.options||[]).find(o=>o.value===managerBranch||o.textContent.trim()===managerBranch);if(option)empBranchControl.value=option.value;empBranchControl.dataset.managerBranchLock='1';empBranchControl.disabled=true}
+  else if(empBranchControl.dataset.managerBranchLock==='1'){empBranchControl.disabled=false;delete empBranchControl.dataset.managerBranchLock}
+ }
  const discount=$('discountInput');if(discount){discount.readOnly=currentUser?.role==='cashier';discount.title=currentUser?.role==='cashier'?'الخصم من كوبون معتمد فقط':''}
  const search=$('commandSearch');if(search)search.disabled=!currentUser;
  const remove=$('removeInvoicesOnly');if(remove)remove.style.display=authIsManager()?'':'none';
