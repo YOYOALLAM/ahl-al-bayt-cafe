@@ -192,6 +192,15 @@ export function buildAnalytics(input = {}, options = {}) {
   const filteredAttendance = filterOperationalRows(attendance, selectedBranch, from, to, ['checkInAt','check_in_at','date','createdAt','created_at']);
   const filteredShifts = filterOperationalRows(shifts, selectedBranch, from, to, ['openedAt','startedAt','startAt','date','createdAt','created_at']);
   const filteredMaintenance = filterOperationalRows(maintenanceTickets, selectedBranch, from, to, ['openedAt','createdAt','created_at','date']);
+  const allOperationalRowsInBranch = [
+    ...filterOperationalRows(expenses,selectedBranch,null,null,['date','createdAt','created_at','timestamp']),
+    ...filterOperationalRows(purchases,selectedBranch,null,null,['date','createdAt','created_at','timestamp']),
+    ...filterOperationalRows(cashMovements,selectedBranch,null,null,['date','createdAt','created_at','at','timestamp']),
+    ...filterOperationalRows(reservations,selectedBranch,null,null,['startAt','start_at','date','createdAt','created_at']),
+    ...filterOperationalRows(attendance,selectedBranch,null,null,['checkInAt','check_in_at','date','createdAt','created_at']),
+    ...filterOperationalRows(shifts,selectedBranch,null,null,['openedAt','startedAt','startAt','date','createdAt','created_at']),
+    ...filterOperationalRows(maintenanceTickets,selectedBranch,null,null,['openedAt','createdAt','created_at','date']),
+  ];
   const allOperationalRowsInPeriod = [
     ...filterOperationalRows(expenses,null,from,to,['date','createdAt','created_at','timestamp']),
     ...filterOperationalRows(purchases,null,from,to,['date','createdAt','created_at','timestamp']),
@@ -445,6 +454,7 @@ export function buildAnalytics(input = {}, options = {}) {
     shiftRows: filteredShifts.length,
     maintenanceRows: filteredMaintenance.length,
     operationRowsMissingBranch: selectedBranch ? null : allOperationalRowsInPeriod.filter((row) => !validBranch(row.branch || row.branchCode || row.branch_code)).length,
+    operationRowsMissingDate: allOperationalRowsInBranch.filter((row) => !operationDate(row, ['date','createdAt','created_at','timestamp','at','startAt','start_at','checkInAt','check_in_at','openedAt','startedAt'])).length,
   };
 
   const result = {
@@ -666,6 +676,14 @@ export function buildInsights(analytics) {
       title: 'حجوزات لم يحضر أصحابها',
       message: `${analytics.kpis.reservationNoShows} حجزًا مسجلًا كحالة عدم حضور ضمن الفترة.`,
       action: 'راجع سياسة التأكيد والتذكير وسجل الحالة بدقة قبل تعديل قواعد الحجز.',
+    });
+  }
+  if ((analytics.dataQuality.operationRowsMissingDate ?? 0) > 0 || (analytics.dataQuality.operationRowsMissingBranch ?? 0) > 0) {
+    insights.push({
+      id: 'operation-data-quality', severity: 'warning', category: 'data_quality',
+      title: 'سجلات تشغيلية تحتاج تاريخًا أو فرعًا',
+      message: `سجلات بلا تاريخ: ${analytics.dataQuality.operationRowsMissingDate ?? 0}، وبلا فرع معروف: ${analytics.dataQuality.operationRowsMissingBranch ?? 'غير متاح في نطاق الفرع'}.`,
+      action: 'استكمل التاريخ والفرع في سجلات المصروفات والمشتريات والخزينة والحجوزات والحضور والصيانة.',
     });
   }
   if (analytics.kpis.cashVariance > 0) {
