@@ -31,6 +31,13 @@ export function buildPhase6FromPosState(state = {}, options = {}) {
     inventoryCosts: normalizePosRows(state.inventoryCosts),
     invoiceCostSnapshots: normalizePosRows(state.invoiceCostSnapshots),
     webOrders: normalizePosRows(state.webOrders),
+    expenses: normalizePosRows(state.expenses),
+    purchases: normalizePosRows(state.purchases),
+    cashMovements: normalizePosRows(state.cashMovements),
+    reservations: normalizePosRows(state.reservations),
+    attendance: normalizePosRows(state.attendance),
+    shifts: normalizePosRows(state.shifts),
+    maintenanceTickets: normalizePosRows(state.maintenanceTickets),
   }, options);
 }
 
@@ -38,7 +45,7 @@ export function buildPhase6FromPosState(state = {}, options = {}) {
  * Ingests already-authorized sync rows but deliberately strips customer PII before analytics.
  */
 export function buildPhase6FromSyncRecords(syncRows = [], options = {}) {
-  const allowed = new Set(['invoices', 'inventory', 'moves', 'payroll', 'employees', 'inventoryCosts', 'invoiceCostSnapshots', 'webOrders']);
+  const allowed = new Set(['invoices', 'inventory', 'moves', 'payroll', 'employees', 'inventoryCosts', 'invoiceCostSnapshots', 'webOrders', 'expenses', 'purchases', 'cashMovements', 'reservations', 'attendance', 'shifts', 'maintenanceTickets']);
   const sanitized = syncRows.filter((row) => row && allowed.has(row.entity) && row.deleted !== true).map((row) => {
     const payload = { ...(row.payload || {}) };
     if (row.entity === 'invoices') {
@@ -48,10 +55,17 @@ export function buildPhase6FromSyncRecords(syncRows = [], options = {}) {
       delete payload.deliveryRider;
       delete payload.note;
     }
-    if (row.entity === 'employees' || row.entity === 'payroll') {
+    if (row.entity === 'employees' || row.entity === 'payroll' || row.entity === 'attendance' || row.entity === 'shifts') {
       delete payload.name;
       delete payload.employeeName;
       delete payload.phone;
+      delete payload.email;
+    }
+    if (row.entity === 'reservations') {
+      for (const field of ['name','customer','customerName','phone','email','address','notes','specialRequests']) delete payload[field];
+    }
+    if (['expenses','purchases','cashMovements','maintenanceTickets'].includes(row.entity)) {
+      for (const field of ['name','supplier','supplierName','employeeName','createdBy','phone','email','description','details','note','notes']) delete payload[field];
     }
     return { ...row, payload };
   });
