@@ -14,6 +14,7 @@ const [pos, staff, migration, followUpMigration, globalScopeMigration] = await P
 test('branch manager is a real local role with branch-only navigation', () => {
   assert.match(pos, /const staffRoles=\['cashier','kitchen','delivery','manager'\]/);
   assert.match(pos, /ROLE_PAGES\.manager=pageRoles\.manager/);
+  assert.ok(pos.includes("ROLE_PAGES.manager=(ROLE_PAGES.manager||[]).filter(id=>id!=='management')"), 'later modules must not delete the branch manager role');
   assert.match(pos, /ROLE_NAMES\.manager='مدير الفرع'/);
   assert.match(pos, /window\.authCanManageBranch=function\(targetBranch\)/);
   assert.match(pos, /currentUser\.role==='manager'&&!!targetBranch&&targetBranch===currentUser\.branch/);
