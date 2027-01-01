@@ -415,17 +415,24 @@ export function buildAnalytics(input = {}, options = {}) {
   shiftStats.variance = roundMoney(shiftStats.variance);
   shiftStats.varianceAbs = roundMoney(shiftStats.varianceAbs);
 
-  let maintenanceOpen = 0, maintenanceCompleted = 0, maintenanceActualCost = 0, maintenancePaid = 0;
+  let maintenanceOpen = 0, maintenanceCompleted = 0, maintenanceActualCost = 0, maintenancePaid = 0, maintenanceOutstanding = 0, maintenanceCostRows = 0;
   for (const row of filteredMaintenance) {
     const status = String(row.status || row.state || '').toLowerCase();
     if (['open','pending','in_progress','in-progress','مفتوح','قيد التنفيذ','جديد'].includes(status)) maintenanceOpen += 1;
     if (['closed','completed','done','مكتمل','مغلق'].includes(status)) maintenanceCompleted += 1;
-    maintenanceActualCost += firstNumber(row.actualCost,row.actual_cost,row.cost,row.totalCost) ?? 0;
-    maintenancePaid += firstNumber(row.paidAmount,row.paid_amount,row.paid) ?? 0;
+    const actual = firstNumber(row.actualCost,row.actual_cost,row.cost,row.totalCost);
+    const paymentsTotal = asArray(row.payments).reduce((sum, payment) => sum + (firstNumber(payment.amount,payment.value,payment.paidAmount) ?? 0), 0);
+    const paid = firstNumber(row.paidAmount,row.paid_amount,row.paid) ?? paymentsTotal;
+    if (actual !== null) {
+      maintenanceCostRows += 1;
+      maintenanceActualCost += actual;
+      maintenancePaid += paid;
+      maintenanceOutstanding += Math.max(0,actual-paid);
+    }
   }
   maintenanceActualCost = roundMoney(maintenanceActualCost);
   maintenancePaid = roundMoney(maintenancePaid);
-  const maintenanceOutstanding = roundMoney(Math.max(0,maintenanceActualCost-maintenancePaid));
+  maintenanceOutstanding = roundMoney(maintenanceOutstanding);
 
   const qualityInvoices = selectedBranch
     ? allInvoices.filter((row) => validBranch(row.branch || row.branchCode) === selectedBranch)
@@ -453,6 +460,7 @@ export function buildAnalytics(input = {}, options = {}) {
     attendanceRows: filteredAttendance.length,
     shiftRows: filteredShifts.length,
     maintenanceRows: filteredMaintenance.length,
+    maintenanceCostRows,
     operationRowsMissingBranch: selectedBranch ? null : allOperationalRowsInPeriod.filter((row) => !validBranch(row.branch || row.branchCode || row.branch_code)).length,
     operationRowsMissingDate: allOperationalRowsInBranch.filter((row) => !operationDate(row, ['date','createdAt','created_at','timestamp','at','startAt','start_at','checkInAt','check_in_at','openedAt','startedAt'])).length,
   };
