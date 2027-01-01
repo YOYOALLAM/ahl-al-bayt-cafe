@@ -191,6 +191,14 @@ export function buildAnalytics(input = {}, options = {}) {
     if (row.paymentState === 'paid') return sum + (row.grandTotal ?? 0);
     return sum;
   }, 0);
+  const knownOutstanding = normalizedInvoices.reduce((sum, row) => {
+    if (['unpaid', 'pending', 'due'].includes(row.paymentState)) return sum + (row.grandTotal ?? 0);
+    if (row.paymentState === 'partially_paid' && row.paidAmount !== null && row.grandTotal !== null) {
+      return sum + Math.max(0, row.grandTotal - row.paidAmount);
+    }
+    return sum;
+  }, 0);
+  const discountRatePercent = netSales + discounts > 0 ? safePercent(discounts, netSales + discounts) : null;
 
   const dayMap = new Map();
   for (const invoice of normalizedInvoices) {
@@ -325,7 +333,9 @@ export function buildAnalytics(input = {}, options = {}) {
       discounts,
       averageTicket: normalizedInvoices.length ? roundMoney(netSales / normalizedInvoices.length) : 0,
       knownCollected: roundMoney(paidAmountKnown),
+      knownOutstanding: roundMoney(knownOutstanding),
       knownPaidInvoices: knownPaidInvoices.length,
+      discountRatePercent,
       unpaidInvoices: unpaidInvoices.length,
       partiallyPaidInvoices: partialInvoices.length,
       collectionCoveragePercent: normalizedInvoices.length ? safePercent(knownPaidInvoices.length, normalizedInvoices.length) : null,
@@ -476,6 +486,23 @@ export function buildInsights(analytics) {
       action: 'راجع الكميات الفعلية قبل إنشاء طلب شراء أو تحويل مخزون.',
     });
   }
+  if (analytics.kpis.unpaidInvoices > 0 || analytics.kpis.partiallyPaidInvoices > 0) {
+    insights.push({
+      id: 'collection-follow-up', severity: 'warning', category: 'finance',
+      title: 'فواتير تحتاج متابعة تحصيل',
+      message: `فواتير غير مدفوعة: ${analytics.kpis.unpaidInvoices}، وفواتير مدفوعة جزئيًا: ${analytics.kpis.partiallyPaidInvoices}؛ المبالغ المعروفة غير المحصلة ${analytics.kpis.knownOutstanding} جنيه.`,
+      action: 'راجع حالة كل فاتورة وإثباتات الدفع قبل التواصل مع العميل أو تسجيل التحصيل.',
+    });
+  }
+  if (analytics.hourlySales.length > 0) {
+    const peak = [...analytics.hourlySales].sort((a, b) => b.invoices - a.invoices).slice(0, 3);
+    insights.push({
+      id: 'peak-hours-review', severity: 'info', category: 'operations',
+      title: 'راجع توزيع الورديات حسب ساعات الذروة',
+      message: `أعلى ساعات الحركة المسجلة: ${peak.map((row) => `${String(row.hour).padStart(2, '0')}:00 (${row.invoices} فاتورة)`).join('، ')}.`,
+      action: 'قارن هذه الساعات بجدول الورديات الفعلي قبل تعديل توزيع الموظفين.',
+    });
+  }
   if (q.invoicesWithoutDate > 0 || q.invoicesWithoutBranch > 0) {
     insights.push({
       id: 'invoice-data-quality', severity: 'warning', category: 'data_quality',
@@ -495,10 +522,156 @@ export function buildInsights(analytics) {
   return insights;
 }
 
+/**
+ * Produces a transparent, prioritized operational checklist from measured POS signals.
+ * Recommendations are conditional on observed data; no stock quantities or financial targets are invented.
+ */
+export function buildOperationalActionPlan(analytics) {
+  const actions = [];
+  const q = analytics.dataQuality || {};
+  const lowStock = analytics.inventory?.lowStock || [];
+  const criticalStock = lowStock.filter((row) => row.status === 'critical');
+  const add = (id, priority, category, title, reason, action, evidence = []) => {
+    actions.push({ id, priority, category, title, reason, action, evidence });
+  };
+
+  if (criticalStock.length) {
+    add('critical-stock', 'high', 'inventory', 'تحقق من الأصناف الحرجة',
+      `${criticalStock.length} صنفًا وصل إلى نصف الحد الأدنى أو أقل.`,
+      'تحقق من الكمية الفعلية، ثم قرر الشراء أو التحويل بعد مراجعة حركة الصنف.',
+      criticalStock.slice(0, 6).map((row) => ({ label: row.productName, value: `${row.quantity} ${row.unit}` })));
+  } else if (lowStock.length) {
+    add('low-stock', 'medium', 'inventory', 'راجع إعادة طلب المخزون',
+      `${lowStock.length} صنفًا عند الحد الأدنى أو أقل.`,
+      'طابق الرصيد المسجل مع المخزون الفعلي قبل إصدار طلب شراء.',
+      lowStock.slice(0, 6).map((row) => ({ label: row.productName, value: `${row.quantity} ${row.unit}` })));
+  }
+
+  if (analytics.kpis.knownOutstanding > 0) {
+    add('collection-follow-up', 'high', 'finance', 'راجع الفواتير غير المحصلة',
+      `المبالغ المعروفة غير المحصلة ${analytics.kpis.knownOutstanding} جنيه عبر ${analytics.kpis.unpaidInvoices + analytics.kpis.partiallyPaidInvoices} فاتورة غير مكتملة السداد.`,
+      'راجع كل فاتورة وإثبات الدفع وسجل التحصيل الفعلي فقط.',
+      [{ label: 'غير مدفوعة', value: analytics.kpis.unpaidInvoices }, { label: 'مدفوعة جزئيًا', value: analytics.kpis.partiallyPaidInvoices }]);
+  }
+
+  if (analytics.kpis.grossProfit === null) {
+    add('complete-cost-data', 'high', 'finance', 'أكمل بيانات التكلفة قبل اعتماد الربحية',
+      `تغطية تكلفة الفواتير الحالية ${analytics.dataQuality.costCoveragePercent ?? 0}%.`,
+      'أكمل تكلفة المكونات ولقطات تكلفة الفواتير؛ لا تعتمد هامش ربح غير مكتمل.',
+      [{ label: 'لقطات التكلفة', value: q.invoiceCostSnapshotRows ?? 0 }, { label: 'فواتير صالحة', value: q.validInvoices ?? 0 }]);
+  }
+
+  if ((q.invoicesWithUnknownPaymentState ?? 0) > 0) {
+    add('payment-state-cleanup', 'medium', 'data_quality', 'راجع حالات الدفع غير المؤكدة',
+      `${q.invoicesWithUnknownPaymentState} فاتورة لا تثبت حالة التحصيل من البيانات المتاحة.`,
+      'طابق الفواتير مع سجلات الدفع قبل اعتبارها مدفوعة أو مستحقة.');
+  }
+
+  if ((q.invoicesWithoutDate ?? 0) > 0 || (q.invoicesWithoutBranch ?? 0) > 0) {
+    add('repair-invoice-data', 'medium', 'data_quality', 'صحح بيانات الفواتير',
+      `بلا تاريخ: ${q.invoicesWithoutDate ?? 0}، وبلا فرع: ${q.invoicesWithoutBranch ?? 0}.`,
+      'استكمل التاريخ والفرع قبل إدخال السجلات في المقارنات أو التوقعات.');
+  }
+
+  if (!analytics.forecast?.eligible) {
+    add('build-sales-history', 'low', 'analytics', 'استمر في بناء سجل مبيعات كافٍ',
+      analytics.forecast?.reason || 'لا تتوفر بيانات كافية للتوقع.',
+      'سجل الفواتير يوميًا؛ التوقع لا يعمل إلا بعد استيفاء الحد الأدنى للعينة والفترة.');
+  } else if (analytics.hourlySales?.length) {
+    const peak = [...analytics.hourlySales].sort((a, b) => b.invoices - a.invoices).slice(0, 3);
+    add('review-staffing-peaks', 'low', 'operations', 'راجع تغطية ساعات الذروة',
+      peak.map((row) => `${String(row.hour).padStart(2, '0')}:00 · ${row.invoices} فاتورة`).join('، '),
+      'قارن ضغط الطلبات بتوزيع الورديات الفعلي؛ لا تغيّر الجدول اعتمادًا على يوم واحد.');
+  }
+
+  const rank = { high: 0, medium: 1, low: 2 };
+  actions.sort((a, b) => rank[a.priority] - rank[b.priority]);
+  return {
+    generatedAt: analytics.generatedAt,
+    branch: analytics.filter?.branch || null,
+    actionCount: actions.length,
+    highPriorityCount: actions.filter((row) => row.priority === 'high').length,
+    actions,
+    disclaimer: 'هذه قائمة متابعة تشغيلية مبنية على السجلات المتاحة، وليست بديلًا عن الجرد أو المراجعة المحاسبية.',
+  };
+}
+
 /** A local, deterministic management copilot. It does not call an external AI service. */
 export function answerManagerQuestion(question, analytics) {
   const q = String(question || '').trim().toLowerCase();
   if (!q) return { intent: 'empty', title: 'اكتب سؤالك', answer: 'اكتب سؤالًا عن المبيعات أو المخزون أو الفروع أو جودة البيانات.', evidence: [] };
+
+  if (/أولويات|خطة اليوم|ماذا أفعل|أعمل إيه|توصيات|إجراءات|action plan|priorities/.test(q)) {
+    const plan = buildOperationalActionPlan(analytics);
+    return {
+      intent: 'action_plan', title: 'خطة المتابعة التشغيلية',
+      answer: plan.actionCount ? `هناك ${plan.actionCount} نقاط متابعة، منها ${plan.highPriorityCount} ذات أولوية مرتفعة.` : 'لا توجد نقاط متابعة آلية من البيانات الحالية؛ استمر في المراجعة الدورية.',
+      evidence: plan.actions.map((row) => ({ label: row.title, value: row.reason })),
+      actions: plan.actions,
+      limitation: plan.disclaimer,
+    };
+  }
+  if (/تحصيل|مستحق|غير مدفوع|ديون|متأخر|collection|unpaid|due/.test(q)) {
+    return {
+      intent: 'collection', title: 'مراجعة التحصيل',
+      answer: `الفواتير غير المدفوعة ${analytics.kpis.unpaidInvoices}، والمدفوعة جزئيًا ${analytics.kpis.partiallyPaidInvoices}، والمبالغ المعروفة غير المحصلة ${analytics.kpis.knownOutstanding} جنيه.`,
+      evidence: [
+        { label: 'المبالغ المعروفة غير المحصلة', value: `${analytics.kpis.knownOutstanding} ج.م` },
+        { label: 'التحصيل المعروف', value: `${analytics.kpis.knownCollected} ج.م` },
+        { label: 'حالات الدفع غير المؤكدة', value: analytics.dataQuality.invoicesWithUnknownPaymentState },
+      ],
+      limitation: 'لا تشمل القيمة الحالات مجهولة الدفع، ولا تعتبر الفاتورة مدفوعة لمجرد وجود طريقة دفع مسجلة.',
+    };
+  }
+  if (/ذروة|ساعات|أكثر وقت|ساعة|peak|hour/.test(q)) {
+    const peak = [...analytics.hourlySales].sort((a, b) => b.invoices - a.invoices).slice(0, 5);
+    return {
+      intent: 'peak_hours', title: 'تحليل ساعات الذروة',
+      answer: peak.length ? peak.map((row) => `${String(row.hour).padStart(2, '0')}:00 — ${row.invoices} فاتورة، ${row.netSales} جنيه`).join('؛ ') : 'لا توجد أوقات فواتير كافية للتحليل.',
+      evidence: peak.map((row) => ({ label: `${String(row.hour).padStart(2, '0')}:00`, value: `${row.invoices} فاتورة` })),
+      limitation: 'التحليل يعتمد على أوقات الفواتير المسجلة، ولا يقيس زمن الانتظار أو عدد العملاء الموجودين دون شراء.',
+    };
+  }
+  if (/رواتب|مرتبات|أجور|payroll/.test(q)) {
+    return {
+      intent: 'payroll', title: 'مراجعة تكلفة الرواتب',
+      answer: `الرواتب المسجلة ${analytics.kpis.payrollNet} جنيه${analytics.kpis.payrollToSalesPercent === null ? '؛ لا تتوفر مبيعات كافية لحساب النسبة.' : `، وتمثل ${analytics.kpis.payrollToSalesPercent}% من صافي المبيعات المسجلة.`}`,
+      evidence: [{ label: 'الرواتب المسجلة', value: `${analytics.kpis.payrollNet} ج.م` }, { label: 'عدد سجلات الرواتب', value: analytics.dataQuality.payrollRows }],
+      limitation: 'هذه نسبة وصفية وليست حكمًا على كفاءة العمالة؛ يجب مراعاة ساعات التشغيل والورديات والإيرادات الفعلية.',
+    };
+  }
+  if (/خصم|خصومات|discount/.test(q)) {
+    return {
+      intent: 'discounts', title: 'تحليل الخصومات',
+      answer: `إجمالي الخصومات ${analytics.kpis.discounts} جنيه، ونسبتها ${analytics.kpis.discountRatePercent ?? 0}% من المبيعات قبل الخصم ضمن البيانات المتاحة.`,
+      evidence: [{ label: 'الخصومات', value: `${analytics.kpis.discounts} ج.م` }, { label: 'نسبة الخصم', value: `${analytics.kpis.discountRatePercent ?? 0}%` }],
+      limitation: 'لا يحدد التحليل ما إذا كان الخصم مصرحًا به؛ راجع سبب كل خصم وصلاحية اعتماده.',
+    };
+  }
+  if (/جودة|اكتمال|بيانات ناقصة|data quality/.test(q)) {
+    return {
+      intent: 'data_quality', title: 'جودة البيانات',
+      answer: `فواتير صالحة ${analytics.dataQuality.validInvoices}، بلا تاريخ ${analytics.dataQuality.invoicesWithoutDate}، بلا فرع ${analytics.dataQuality.invoicesWithoutBranch}، وحالة دفع غير مؤكدة ${analytics.dataQuality.invoicesWithUnknownPaymentState}.`,
+      evidence: Object.entries(analytics.dataQuality).map(([label, value]) => ({ label, value })),
+      limitation: 'التحليل يصف السجلات المتاحة فقط؛ لا يثبت اكتمال كل العمليات التي تمت فعليًا في الفرع.',
+    };
+  }
+  if (/نوع الطلب|طلبات|دليفري|استلام|داخل الكافيه|order type/.test(q)) {
+    return {
+      intent: 'order_types', title: 'تحليل أنواع الطلبات',
+      answer: analytics.orderTypes.length ? analytics.orderTypes.map((row) => `${row.label}: ${row.invoices} فاتورة، ${row.netSales} جنيه`).join('؛ ') : 'لا توجد أنواع طلبات مسجلة في الفواتير المتاحة.',
+      evidence: analytics.orderTypes.map((row) => ({ label: row.label, value: `${row.invoices} فاتورة · ${row.netSales} ج.م` })),
+      limitation: 'يعتمد التحليل على قيمة نوع الطلب المخزنة داخل الفاتورة.',
+    };
+  }
+  if (/طريقة الدفع|طرق الدفع|نقدي|بطاقة|payment method|payment mix/.test(q)) {
+    return {
+      intent: 'payment_mix', title: 'تحليل طرق الدفع',
+      answer: analytics.paymentMix.length ? analytics.paymentMix.map((row) => `${row.label}: ${row.invoices} فاتورة، ${row.netSales} جنيه`).join('؛ ') : 'لا توجد طرق دفع مسجلة.',
+      evidence: analytics.paymentMix.map((row) => ({ label: row.label, value: `${row.invoices} فاتورة · ${row.netSales} ج.م` })),
+      limitation: 'طريقة الدفع لا تثبت وحدها أن المبلغ تم تحصيله؛ راجع حالة السداد.',
+    };
+  }
 
   if (/مخزون|ناقص|نفد|إعادة طلب|stock|inventory|reorder/.test(q)) {
     const rows = analytics.inventory.lowStock;
@@ -534,6 +707,15 @@ export function answerManagerQuestion(question, analytics) {
     };
   }
   if (/فرع|الشروق|كفر|branch|compare/.test(q)) {
+    if (analytics.filter?.branch) {
+      const selected = analytics.branches.find((row) => row.branch === analytics.filter.branch);
+      return {
+        intent: 'branch_scope', title: 'نطاق الفرع الحالي',
+        answer: `التحليل الحالي مقيّد بفرع ${selected?.label || analytics.filter.branch}. لإجراء مقارنة حقيقية، اختر نطاق كل الفروع من حساب المالك.`,
+        evidence: selected ? [{ label: selected.label, value: `${selected.invoices} فاتورة · ${selected.netSales} ج.م` }] : [],
+        limitation: 'لا يتم عرض بيانات الفرع الآخر في جلسة مدير الفرع.',
+      };
+    }
     return {
       intent: 'branches', title: 'مقارنة الفروع',
       answer: analytics.branches.map((row) => `${row.label}: ${row.invoices} فاتورة، وصافي مبيعات ${row.netSales} جنيه`).join(' — '),
