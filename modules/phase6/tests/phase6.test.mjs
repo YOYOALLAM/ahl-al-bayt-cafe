@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {
   answerManagerQuestion,
   buildAnalytics,
+  buildOperationalActionPlan,
   buildSalesForecast,
   exportAnalyticsCsv,
   PHASE6_BRANCHES,
@@ -448,4 +449,46 @@ test('normalizes Arabic POS branch labels for analytics without mutating live st
   assert.equal(result.inventory.lowStock.length, 2);
   assert.equal(result.kpis.payrollNet, 250);
   assert.deepEqual(posState, before);
+});
+
+test('calculates known outstanding balances without guessing unknown payment states', () => {
+  const partial = { ...baseInvoices[1], id: 'I-PARTIAL', paymentStatus: 'partially_paid', paidAmount: 100 };
+  const result = buildAnalytics({ invoices: [...baseInvoices.slice(0, 2), partial] });
+  assert.equal(result.kpis.knownOutstanding, 340);
+  assert.equal(result.kpis.knownCollected, 200);
+  assert.equal(result.kpis.unpaidInvoices, 1);
+  assert.equal(result.kpis.partiallyPaidInvoices, 1);
+  assert.equal(result.kpis.discountRatePercent, 10);
+});
+
+test('answers collection and peak-hour questions with traceable evidence', () => {
+  const partial = { ...baseInvoices[1], id: 'I-PARTIAL', paymentStatus: 'partially_paid', paidAmount: 100 };
+  const result = buildAnalytics({ invoices: [...baseInvoices.slice(0, 2), partial] });
+  const collection = answerManagerQuestion('ما المبالغ المستحقة؟', result);
+  const peaks = answerManagerQuestion('ما ساعات الذروة؟', result);
+  assert.equal(collection.intent, 'collection');
+  assert.match(collection.answer, /340/);
+  assert.equal(peaks.intent, 'peak_hours');
+  assert.equal(peaks.evidence[0].label, '11:00');
+});
+
+test('does not compare branches when the analytics query is scoped to one branch', () => {
+  const result = buildAnalytics({ invoices: baseInvoices }, { branch: 'KAFR_EL_ARAB' });
+  const answer = answerManagerQuestion('قارن الفرعين', result);
+  assert.equal(answer.intent, 'branch_scope');
+  assert.match(answer.answer, /مقيّد بفرع/);
+});
+
+test('builds a prioritized operational action plan from observed data only', () => {
+  const partial = { ...baseInvoices[1], id: 'I-PARTIAL', paymentStatus: 'partially_paid', paidAmount: 100 };
+  const result = buildAnalytics({ invoices: [...baseInvoices.slice(0, 2), partial], inventory });
+  const plan = buildOperationalActionPlan(result);
+  assert.ok(plan.actionCount >= 3);
+  assert.ok(plan.highPriorityCount >= 2);
+  assert.ok(plan.actions.some((row) => row.id === 'critical-stock'));
+  assert.ok(plan.actions.some((row) => row.id === 'collection-follow-up'));
+  assert.ok(plan.actions.some((row) => row.id === 'complete-cost-data'));
+  const answer = answerManagerQuestion('ماذا أفعل اليوم؟', result);
+  assert.equal(answer.intent, 'action_plan');
+  assert.ok(Array.isArray(answer.actions));
 });
