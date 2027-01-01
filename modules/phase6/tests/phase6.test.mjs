@@ -555,3 +555,17 @@ test('deep operations analytics respects branch and date scope across finance an
   assert.ok(plan.actions.some((row) => row.id === 'maintenance-follow-up'));
   assert.ok(plan.actions.some((row) => row.id === 'reservation-no-show-review'));
 });
+
+test('sync-record adapter aggregates branch operations without returning customer or staff identifiers', () => {
+  const rows = [
+    { entity: 'reservations', branch_code: 'KAFR_EL_ARAB', deleted: false, payload: { status: 'no_show', date: '2026-12-12T10:00:00Z', customerName: 'Private Customer', phone: '01000000000' } },
+    { entity: 'expenses', branch_code: 'KAFR_EL_ARAB', deleted: false, payload: { category: 'إيجار', date: '2026-12-12T10:00:00Z', amount: 200, description: 'Private note' } },
+    { entity: 'attendance', branch_code: 'KAFR_EL_ARAB', deleted: false, payload: { checkInAt: '2026-12-12T07:00:00Z', checkOutAt: '2026-12-12T15:00:00Z', employeeName: 'Private Staff' } },
+  ];
+  const result = buildPhase6FromSyncRecords(rows, { branch: 'KAFR_EL_ARAB' });
+  const serialized = JSON.stringify(result);
+  assert.equal(result.kpis.reservationNoShows, 1);
+  assert.equal(result.kpis.operatingExpenses, 200);
+  assert.equal(result.kpis.attendanceHours, 8);
+  assert.doesNotMatch(serialized, /Private Customer|01000000000|Private note|Private Staff/);
+});
