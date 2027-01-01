@@ -22,8 +22,8 @@ test('branch manager is a real local role with branch-only navigation', () => {
 test('branch managers can use the deep advisor only within their assigned branch', () => {
   assert.match(pos, /advisorBranchScope/);
   assert.match(pos, /'shiftHistoryFilter','reservationBranchFilter','advisorBranchScope'/);
-  assert.match(pos, /currentUser\?\.role==='manager'\?currentUser\.branch/);
-  assert.match(pos, /buildPhase6FromPosState\\(state,options\\)/);
+  assert.ok(pos.includes("if(currentUser?.role==='manager')return currentUser.branch"));
+  assert.ok(pos.includes("buildPhase6FromPosState(state,options)"));
 });
 
 test('branch managers cannot sync GLOBAL records or another branch', () => {
