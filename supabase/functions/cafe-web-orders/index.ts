@@ -19,22 +19,47 @@ async function orderById(id:string){const q=new URLSearchParams({select:"*",id:"
 async function changeOrder(o:any,patch:any,status:string,by:string){const q=new URLSearchParams({id:"eq."+o.id,org_id:"eq."+ORG,branch_code:"eq."+o.branch_code,status:"eq."+status});const ev=Array.isArray(o.events)?o.events.slice(-29):[];ev.push({status:patch.status||status,at:new Date().toISOString(),by});const a=await admin("/rest/v1/cafe_web_orders?"+q,{method:"PATCH",headers:{Prefer:"return=representation"},body:JSON.stringify({...patch,events:ev,updated_at:new Date().toISOString()})});if(!Array.isArray(a)||!a.length)throw new Error("تغيرت حالة الطلب بواسطة موظف آخر. حدّث القائمة أولًا.")}
 async function invoiceFor(o:any){const q=new URLSearchParams({select:"record_key,payload,updated_at",org_id:"eq."+ORG,branch_code:"eq."+o.branch_code,entity:"eq.invoices",deleted:"eq.false",order:"updated_at.desc",limit:"150"});const a=await admin("/rest/v1/cafe_sync_records?"+q);return Array.isArray(a)?a.find(x=>String(x.payload?.note||"").includes(o.order_no))||null:null}
 
-async function orderServiceStatus(){
- const enabled=await webOrdersEnabled();
+async function readOwnerSettings(){
  const q=new URLSearchParams({select:"payload",org_id:"eq."+ORG,branch_code:"eq.GLOBAL",entity:"eq.settings",record_key:"eq.app-settings",deleted:"eq.false",limit:"1"});
  const rows=await admin("/rest/v1/cafe_sync_records?"+q);
- const settings=Array.isArray(rows)?rows[0]?.payload||{}:{};
+ return Array.isArray(rows)?rows[0]?.payload||{}:{};
+}
+async function deliveryConfig(branchCode:string){
+ const settings=await readOwnerSettings();
+ const deliveryTaxMode=String(settings.deliveryFeeTaxMode||"unconfirmed");
+ let deliveryZones:any[]=[];
+ if(["KAFR_EL_ARAB","EL_SHOUROUK_2"].includes(branchCode)){
+  const q=new URLSearchParams({select:"record_key,payload",org_id:"eq."+ORG,branch_code:"eq."+branchCode,entity:"eq.deliveryZones",deleted:"eq.false",order:"record_key.asc",limit:"100"});
+  const rows=await admin("/rest/v1/cafe_sync_records?"+q);
+  deliveryZones=(Array.isArray(rows)?rows:[]).map((row:any)=>{
+   const fee=Number(row.payload?.fee),name=String(row.payload?.name||"").trim();
+   return {id:String(row.record_key),name,fee,eta_minutes:Number(row.payload?.etaMinutes)||45,active:row.payload?.active!==false};
+  }).filter((z:any)=>z.active&&z.id.length>=2&&z.name.length>=2&&Number.isFinite(z.fee)&&z.fee>=0&&z.fee<=5000);
+ }
+ const enabled=settings.deliveryEnabled===true&&["excluded","taxable"].includes(deliveryTaxMode)&&deliveryZones.length>0;
+ return {enabled,deliveryZones,deliveryTaxMode,settings};
+}
+async function orderServiceStatus(b:any={}){
+ const settings=await readOwnerSettings();
+ const enabled=settings.webOrdersEnabled===true&&settings.taxSettingsConfirmed===true;
  const serviceRate=Number(settings.service||0),taxRate=Number(settings.tax||0);
  if(!Number.isFinite(serviceRate)||!Number.isFinite(taxRate)||serviceRate<0||serviceRate>20||taxRate<0||taxRate>20)throw new Error("تعذر قراءة إعدادات الرسوم والضريبة.");
- return res({ok:true,enabled,service_rate:serviceRate,tax_rate:taxRate,supported_order_types:["pickup"],supported_payment_methods:["cash_at_pickup","card_at_pickup","wallet_at_pickup"],reason:enabled?null:"الطلبات الإلكترونية متوقفة مؤقتًا حتى اعتماد إعدادات الخدمة والضريبة واختبار التشغيل."});
+ const branch=String(b.branch_code||"");
+ const delivery=await deliveryConfig(branch);
+ const supportedOrderTypes=["pickup",...(delivery.enabled?["delivery"]:[])];
+ const supportedPaymentMethods=["cash_at_pickup","card_at_pickup","wallet_at_pickup",...(delivery.enabled?["cash_on_delivery"]:[])];
+ return res({
+  ok:true,enabled,service_rate:serviceRate,tax_rate:taxRate,
+  supported_order_types:supportedOrderTypes,supported_payment_methods:supportedPaymentMethods,
+  delivery_enabled:delivery.enabled,delivery_zones:delivery.deliveryZones,
+  delivery_fee_tax_mode:delivery.enabled?delivery.deliveryTaxMode:"unconfirmed",
+  reason:enabled?null:"الطلبات الإلكترونية متوقفة حتى اعتماد نسب الرسوم والضريبة وتفعيلها من إعدادات المالك."
+ });
 }
 async function webOrdersEnabled(){
-  const q=new URLSearchParams({select:"payload",org_id:"eq."+ORG,branch_code:"eq.GLOBAL",entity:"eq.settings",record_key:"eq.app-settings",deleted:"eq.false",limit:"1"});
-  const rows=await admin("/rest/v1/cafe_sync_records?"+q);
-  const settings=Array.isArray(rows)?rows[0]?.payload||{}:{};
-  return settings.webOrdersEnabled===true;
+ const settings=await readOwnerSettings();
+ return settings.webOrdersEnabled===true&&settings.taxSettingsConfirmed===true;
 }
-
 async function create(b:any){
  if(!(await webOrdersEnabled()))return res({ok:false,error:"الطلبات الإلكترونية متوقفة مؤقتًا حتى اعتماد إعدادات الخدمة والضريبة واختبار التشغيل."},423);
  const branch=String(b.branch_code||"");if(!["KAFR_EL_ARAB","EL_SHOUROUK_2","EL_SHOROUK_2"].includes(branch))return res({ok:false,error:"اختر فرعًا صحيحًا."},400);
