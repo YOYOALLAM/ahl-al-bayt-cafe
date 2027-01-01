@@ -1828,7 +1828,7 @@ window.applyPermissions=function(){
  for(const id of branchScopedFilters){
   const el=$(id);if(!el)continue;
   if(managerBranch){
-   const code=managerBranch==='الشروق 2'?'EL_SHOUROUK_2':'KAFR_EL_ARAB';
+   const code=managerBranch==='الشروق 2'?'EL_SHOROUK_2':'KAFR_EL_ARAB';
    const opts=Array.from(el.options||[]);
    const exact=opts.find(o=>o.value===managerBranch||o.value===code||o.textContent.trim()===managerBranch);
    const current=opts.find(o=>o.value==='current'||o.textContent.trim()==='الفرع الحالي');
