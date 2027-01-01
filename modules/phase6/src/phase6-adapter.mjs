@@ -1,4 +1,4 @@
-import { buildAnalytics, answerManagerQuestion, exportAnalyticsCsv } from './phase6-analytics.mjs';
+import { buildAnalytics, answerManagerQuestion, buildOperationalActionPlan, exportAnalyticsCsv } from './phase6-analytics.mjs';
 
 const POS_BRANCH_CODES = Object.freeze({
   'كفر العرب': 'KAFR_EL_ARAB',
@@ -65,4 +65,8 @@ export function askPhase6Assistant(question, analytics) {
 
 export function exportPhase6Csv(analytics) {
   return exportAnalyticsCsv(analytics);
+}
+
+export function buildPhase6ActionPlan(analytics) {
+  return buildOperationalActionPlan(analytics);
 }
