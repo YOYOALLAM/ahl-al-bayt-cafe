@@ -64,6 +64,6 @@ test('online orders remain safely disabled pending legal operating approval', ()
   assert.match(indexHtml, /الطلبات الأونلاين متوقفة مؤقتًا حتى اعتماد إعدادات التشغيل/);
   assert.match(indexHtml, /Online ordering is temporarily paused pending approval of operating settings/);
   assert.match(ordersFunction, /settings\.webOrdersEnabled===true/);
-  assert.match(ordersFunction, /status===\"EL_SHOUROUK_2\"/);
+  assert.match(ordersFunction, /branch===\\"EL_SHOUROUK_2\\"/);
   assert.match(ordersFunction, /branchCode=branch===\"EL_SHOUROUK_2\"\?\"EL_SHOROUK_2\":branch/);
 });
