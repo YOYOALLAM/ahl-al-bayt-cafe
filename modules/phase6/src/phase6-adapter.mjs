@@ -22,14 +22,15 @@ function normalizePosRows(rows) {
  * Copies each row before normalization and never writes to the original state.
  */
 export function buildPhase6FromPosState(state = {}, options = {}) {
+  const includeCostData = options.includeCostData !== false;
   return buildAnalytics({
     invoices: normalizePosRows(state.invoices),
     inventory: normalizePosRows(state.inventory),
     moves: normalizePosRows(state.moves),
     payroll: normalizePosRows(state.payroll),
     employees: normalizePosRows(state.employees),
-    inventoryCosts: normalizePosRows(state.inventoryCosts),
-    invoiceCostSnapshots: normalizePosRows(state.invoiceCostSnapshots),
+    inventoryCosts: includeCostData ? normalizePosRows(state.inventoryCosts) : [],
+    invoiceCostSnapshots: includeCostData ? normalizePosRows(state.invoiceCostSnapshots) : [],
     webOrders: normalizePosRows(state.webOrders),
     expenses: normalizePosRows(state.expenses),
     purchases: normalizePosRows(state.purchases),
