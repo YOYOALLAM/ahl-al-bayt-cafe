@@ -36,11 +36,31 @@ test("builds authoritative menu lines for drinks and extras", () => {
   ]);
 });
 
-test("rejects unsupported branches, delivery, invalid cart quantities and empty items", () => {
+test("rejects unsupported branches, invalid cart quantities and incomplete delivery details", () => {
   const base = { branch: "KAFR_EL_ARAB", customerName: "Test", phone: "01012345678", idempotencyKey: UUID };
   assert.throws(() => buildOnlineOrderPayload({ ...base, branch: "UNKNOWN", cart: [{ menuItemId: "tea", qty: 1 }] }), /فرع/);
   assert.throws(() => buildOnlineOrderPayload({ ...base, cart: [] }), /السلة/);
   assert.throws(() => buildOnlineOrderPayload({ ...base, cart: [{ menuItemId: "tea", qty: 21 }] }), /كمية/);
+  assert.throws(() => buildOnlineOrderPayload({ ...base, orderType: "delivery", cart: [{ menuItemId: "tea", qty: 1 }] }), /منطقة توصيل/);
+  assert.throws(() => buildOnlineOrderPayload({ ...base, orderType: "delivery", deliveryZoneId: "DZ-1", deliveryAddress: "شارع", cart: [{ menuItemId: "tea", qty: 1 }] }), /عنوان توصيل/);
+  assert.throws(() => buildOnlineOrderPayload({ ...base, orderType: "delivery", deliveryZoneId: "DZ-1", deliveryAddress: "شارع طويل للاختبار", deliveryLatitude: 30, cart: [{ menuItemId: "tea", qty: 1 }] }), /إحداثيي/);
+});
+
+test("builds delivery orders with zone and address but never accepts a client delivery fee", () => {
+  const payload = buildOnlineOrderPayload({
+    branch: "EL_SHOUROUK_2", customerName: "عميل اختبار", phone: "01012345678",
+    cart: [{ menuItemId: "tea", qty: 1, sugar: "عادي" }],
+    orderType: "delivery", deliveryZoneId: "DZ-TEST-1",
+    deliveryAddress: "شارع الاختبار، عمارة 10، الشروق 2",
+    deliveryLatitude: 30.15, deliveryLongitude: 31.62,
+    paymentMethod: "cash", idempotencyKey: UUID,
+  });
+  assert.equal(payload.order_type, "delivery");
+  assert.equal(payload.branch_code, "EL_SHOUROUK_2");
+  assert.equal(payload.delivery_zone_id, "DZ-TEST-1");
+  assert.equal(payload.delivery_address, "شارع الاختبار، عمارة 10، الشروق 2");
+  assert.equal(payload.delivery_fee, undefined, "the server must derive delivery fees from the active zone");
+  assert.equal(payload.payment_method, "cash_on_delivery");
 });
 
 test("sends only the public key and reports the server-side disabled gate", async () => {
@@ -53,11 +73,11 @@ test("sends only the public key and reports the server-side disabled gate", asyn
       return { ok: true, status: 200, json: async () => ({ ok: true, enabled: false, supported_order_types: ["pickup"] }) };
     },
   });
-  const status = await client.status();
+  const status = await client.status("KAFR_EL_ARAB");
   assert.equal(status.enabled, false);
   assert.equal(sent.init.headers.apikey, "sb_publishable_public-example");
   assert.equal(sent.url, "https://example.supabase.co/functions/v1/cafe-web-orders");
-  assert.equal(JSON.parse(sent.init.body).action, "status");
+  assert.deepEqual(JSON.parse(sent.init.body), { action: "status", branch_code: "KAFR_EL_ARAB" });
 });
 
 test("surfaces the API 423 message and does not pretend the order succeeded", async () => {
@@ -95,10 +115,20 @@ test("customer orders use the secure server API instead of a local demo order", 
 
 
 const edgeSource = readFileSync(new URL("../supabase/functions/cafe-web-orders/index.ts", import.meta.url), "utf8");
-test("the online status endpoint exposes server-configured fee and tax rates", () => {
+test("the online status endpoint exposes server-configured delivery zones and activation gates", () => {
   assert.match(edgeSource, /service_rate:serviceRate/);
   assert.match(edgeSource, /tax_rate:taxRate/);
+  assert.match(edgeSource, /delivery_zones/);
+  assert.match(edgeSource, /delivery_enabled/);
+  assert.match(edgeSource, /taxSettingsConfirmed/);
   assert.match(edgeSource, /a==="status"/);
+});
+test("online delivery is validated server-side and staged with delivery metadata", () => {
+  assert.match(edgeSource, /cash_on_delivery/);
+  assert.match(edgeSource, /p_delivery_zone_id/);
+  assert.match(edgeSource, /deliveryAddress:/);
+  assert.match(edgeSource, /deliveryFee:/);
+  assert.match(edgeSource, /deliveryStatus/);
 });
 test("branch manager can read and route branch orders but cannot collect them", () => {
   assert.match(edgeSource, /\["manager","cashier","kitchen"\]/);
