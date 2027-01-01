@@ -49,6 +49,10 @@ test('approved royal petrol, gold and silver palette is applied across all prima
   assert.match(posHtml, /--gold:#D0B36E/);
   assert.match(printableMenu, /id="ahl-print-menu-brand-system"/);
   assert.match(printableMenu, /--bg:#244D63/);
+  assert.match(indexHtml, /<meta name="theme-color" content="#244D63">/);
+  assert.match(printableMenu, /<meta name="theme-color" content="#244D63">/);
+  assert.match(posHtml, /id="ahl-generated-menu-brand"/);
+  assert.match(posHtml, /<meta name="theme-color" content="#244D63">/);
   const manifest = JSON.parse(manifestText);
   assert.equal(manifest.theme_color, '#244D63');
 });
