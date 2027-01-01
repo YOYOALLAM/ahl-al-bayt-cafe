@@ -3,11 +3,12 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import vm from 'node:vm';
 
-const [pos, staff, migration, followUpMigration] = await Promise.all([
+const [pos, staff, migration, followUpMigration, globalScopeMigration] = await Promise.all([
   readFile(new URL('../pos.html', import.meta.url), 'utf8'),
   readFile(new URL('../supabase/functions/cafe-staff-admin/index.ts', import.meta.url), 'utf8'),
   readFile(new URL('../supabase/migrations/20270101202201_enable_branch_manager_scoped_access.sql', import.meta.url), 'utf8'),
   readFile(new URL('../supabase/migrations/20270101202633_preserve_staff_sync_permissions_and_scope_managers.sql', import.meta.url), 'utf8'),
+  readFile(new URL('../supabase/migrations/20270101205248_scope_global_sync_reads_by_role.sql', import.meta.url), 'utf8'),
 ]);
 
 test('branch manager is a real local role with branch-only navigation', () => {
@@ -24,6 +25,15 @@ test('branch managers can use the deep advisor only within their assigned branch
   assert.match(pos, /'shiftHistoryFilter','reservationBranchFilter','advisorBranchScope'/);
   assert.ok(pos.includes("if(currentUser?.role==='manager')return currentUser.branch"));
   assert.ok(pos.includes("buildPhase6FromPosState(state,options)"));
+});
+
+test('database GLOBAL sync reads are role-scoped and managers have no GLOBAL access', () => {
+  assert.match(globalScopeMigration, /m\\.role = 'owner'/);
+  assert.match(globalScopeMigration, /m\\.role = 'cashier'/);
+  assert.match(globalScopeMigration, /m\\.role = 'kitchen'/);
+  assert.match(globalScopeMigration, /WHEN 'manager' THEN[\\s\\S]*m\\.branch_code = p_branch_code/);
+  assert.match(pos, /manager:new Set\\(\\[\\]\\)/);
+  assert.match(pos, /manager:\\[\\]/);
 });
 
 test('branch managers cannot sync GLOBAL records or another branch', () => {
