@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
+import vm from 'node:vm';
 
 const [pos, staff, migration, followUpMigration] = await Promise.all([
   readFile(new URL('../pos.html', import.meta.url), 'utf8'),
@@ -41,4 +42,16 @@ test('branch managers are kept out of owner-only inventory transfers and global 
   assert.match(pos, /if\(!authCanManageBranch\(x\.branch\)\)return toast\('لا تملك صلاحية تعديل مخزون هذا الفرع/);
   assert.match(pos, /currentUser\?\.role==='manager'\?currentUser\.branch/);
   assert.match(pos, /ROLE_NAMES\.manager='مدير الفرع'/);
+});
+
+test('all inline POS scripts parse successfully without executing browser code', () => {
+  const scripts = [...pos.matchAll(/<script\\b([^>]*)>([\\s\\S]*?)<\\/script>/gi)]
+    .filter((match) => !/\\bsrc\\s*=/.test(match[1]) && match[2].trim());
+  assert.ok(scripts.length > 10, 'POS must retain its modular inline script set');
+  scripts.forEach((match, index) => {
+    assert.doesNotThrow(
+      () => new vm.Script(match[2], { filename: `pos-inline-${index + 1}.js` }),
+      `inline POS script ${index + 1} must parse`,
+    );
+  });
 });
