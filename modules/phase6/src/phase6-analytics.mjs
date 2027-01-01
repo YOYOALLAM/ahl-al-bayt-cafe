@@ -747,7 +747,7 @@ export function answerManagerQuestion(question, analytics) {
   }
   return {
     intent: 'general', title: 'مساعد الإدارة التحليلي',
-    answer: 'أستطيع تحليل المبيعات، ومقارنة الفرعين، ومراجعة المخزون، وبيان جاهزية الربحية والتوقعات. لم أجد في السؤال مجالًا محددًا.',
+    answer: 'أستطيع إعداد أولويات تشغيلية، ومراجعة التحصيل والخصومات والرواتب، وتحليل ساعات الذروة وطرق الدفع وأنواع الطلبات، إضافة إلى المخزون والربحية والتوقعات ومقارنة الفرعين عند اختيار نطاقهما معًا. لم أجد في السؤال مجالًا محددًا.',
     evidence: analytics.insights.slice(0, 4).map((row) => ({ label: row.title, value: row.message })),
     limitation: 'المساعد الحالي تحليلي محلي قائم على قواعد واضحة، وليس نموذج محادثة خارجيًا.',
   };
@@ -768,6 +768,10 @@ export function exportAnalyticsCsv(analytics) {
     ['الخصومات', analytics.kpis.discounts, 'EGP'],
     ['متوسط الفاتورة', analytics.kpis.averageTicket, 'EGP'],
     ['التحصيل المعروف فقط', analytics.kpis.knownCollected, 'EGP'],
+    ['المبالغ المعروفة غير المحصلة', analytics.kpis.knownOutstanding, 'EGP'],
+    ['الفواتير غير المدفوعة', analytics.kpis.unpaidInvoices, 'فاتورة'],
+    ['الفواتير المدفوعة جزئيًا', analytics.kpis.partiallyPaidInvoices, 'فاتورة'],
+    ['نسبة الخصم', analytics.kpis.discountRatePercent ?? 'غير متاحة', '%'],
     ['تكاليف الرواتب المسجلة', analytics.kpis.payrollNet, 'EGP'],
     ['تكلفة البضاعة المباعة', analytics.kpis.costOfGoodsSold ?? 'غير متاحة', 'EGP'],
     ['مجمل الربح', analytics.kpis.grossProfit ?? 'غير متاح', 'EGP'],
