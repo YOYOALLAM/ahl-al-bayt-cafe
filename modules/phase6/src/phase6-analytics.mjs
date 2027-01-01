@@ -652,6 +652,30 @@ export function buildInsights(analytics) {
       action: 'قارن هذه الساعات بجدول الورديات الفعلي قبل تعديل توزيع الموظفين.',
     });
   }
+  if (analytics.kpis.openMaintenanceTickets > 0) {
+    insights.push({
+      id: 'maintenance-open', severity: 'warning', category: 'operations',
+      title: 'تذاكر صيانة مفتوحة',
+      message: `${analytics.kpis.openMaintenanceTickets} تذكرة صيانة ما زالت مفتوحة أو قيد التنفيذ.`,
+      action: 'راجع المسؤول والموعد المتوقع للإغلاق، وسجل التكلفة الفعلية بعد إتمام العمل.',
+    });
+  }
+  if (analytics.kpis.reservationNoShows > 0) {
+    insights.push({
+      id: 'reservation-no-shows', severity: 'info', category: 'service',
+      title: 'حجوزات لم يحضر أصحابها',
+      message: `${analytics.kpis.reservationNoShows} حجزًا مسجلًا كحالة عدم حضور ضمن الفترة.`,
+      action: 'راجع سياسة التأكيد والتذكير وسجل الحالة بدقة قبل تعديل قواعد الحجز.',
+    });
+  }
+  if (analytics.kpis.cashVariance > 0) {
+    insights.push({
+      id: 'cash-variance', severity: 'warning', category: 'finance',
+      title: 'فروق خزينة مسجلة',
+      message: `إجمالي القيمة المطلقة لفروق الورديات ${analytics.kpis.cashVariance} جنيه.`,
+      action: 'راجع محاضر التسليم والعد الفعلي لكل وردية على حدة؛ لا تعتمد صافي الفروق فقط.',
+    });
+  }
   if (q.invoicesWithoutDate > 0 || q.invoicesWithoutBranch > 0) {
     insights.push({
       id: 'invoice-data-quality', severity: 'warning', category: 'data_quality',
@@ -722,6 +746,22 @@ export function buildOperationalActionPlan(analytics) {
       'استكمل التاريخ والفرع قبل إدخال السجلات في المقارنات أو التوقعات.');
   }
 
+  if (analytics.kpis.cashVariance > 0) {
+    add('cash-variance-review', 'high', 'finance', 'راجع فروق الخزينة',
+      `القيمة المطلقة لفروق الورديات المسجلة ${analytics.kpis.cashVariance} جنيه.`,
+      'طابق النقدية الفعلية مع محضر كل وردية، ثم وثّق سبب الفرق واعتماده.');
+  }
+  if (analytics.kpis.openMaintenanceTickets > 0) {
+    add('maintenance-follow-up', 'medium', 'operations', 'تابع تذاكر الصيانة المفتوحة',
+      `${analytics.kpis.openMaintenanceTickets} تذكرة مفتوحة أو قيد التنفيذ.`,
+      'حدد المسؤول والموعد المتوقع للإغلاق، ثم سجل التكلفة الفعلية بعد التنفيذ.');
+  }
+  if (analytics.kpis.reservationNoShows > 0) {
+    add('reservation-no-show-review', 'low', 'service', 'راجع حالات عدم الحضور للحجوزات',
+      `${analytics.kpis.reservationNoShows} حالة عدم حضور مسجلة.`,
+      'راجع رسائل التأكيد والتذكير وسجل الحالات قبل تعديل سياسة الحجز.');
+  }
+
   if (!analytics.forecast?.eligible) {
     add('build-sales-history', 'low', 'analytics', 'استمر في بناء سجل مبيعات كافٍ',
       analytics.forecast?.reason || 'لا تتوفر بيانات كافية للتوقع.',
@@ -758,6 +798,55 @@ export function answerManagerQuestion(question, analytics) {
       evidence: plan.actions.map((row) => ({ label: row.title, value: row.reason })),
       actions: plan.actions,
       limitation: plan.disclaimer,
+    };
+  }
+  if (/مصروفات|نفقات|expense/.test(q)) {
+    return {
+      intent: 'expenses', title: 'تحليل المصروفات التشغيلية',
+      answer: `المصروفات المسجلة ${analytics.kpis.operatingExpenses} جنيه عبر ${analytics.dataQuality.expenseRows} سجل.`,
+      evidence: analytics.operations.expensesByCategory.map((row) => ({ label: row.label, value: `${row.amount} ج.م · ${row.count} سجل` })),
+      limitation: 'يعتمد الإجمالي على حقول المبلغ المتاحة في سجلات المصروفات، ولا يثبت وحده صحة المستند أو تصنيفه.',
+    };
+  }
+  if (/مشتريات|توريد|purchase/.test(q)) {
+    return {
+      intent: 'purchases', title: 'تحليل المشتريات والتوريد',
+      answer: `إجمالي المشتريات المسجلة ${analytics.kpis.purchaseSpend} جنيه عبر ${analytics.dataQuality.purchaseRows} سجل.`,
+      evidence: analytics.operations.purchasesByCategory.map((row) => ({ label: row.label, value: `${row.amount} ج.م · ${row.count} سجل` })),
+      limitation: 'لا يمثل الإجمالي التزامات الموردين أو الرصيد المستحق إلا إذا كانت سجلات الشراء تحتوي على القيم الصحيحة.',
+    };
+  }
+  if (/خزنة|حركة نقدية|حركات نقدية|cash movement|cash flow/.test(q)) {
+    return {
+      intent: 'cash_movements', title: 'تحليل حركة الخزينة',
+      answer: `إيداعات مسجلة ${analytics.kpis.cashIn} جنيه، وسحوبات ${analytics.kpis.cashOut} جنيه، وصافي الحركة ${analytics.kpis.cashNet} جنيه. فروق الورديات المسجلة ${analytics.kpis.cashVariance} جنيه.`,
+      evidence: [{ label: 'عدد حركات الخزينة', value: analytics.operations.cashMovements.count }, { label: 'حركات غير مصنفة', value: analytics.operations.cashMovements.unclassified }, { label: 'فروق الورديات', value: `${analytics.kpis.cashVariance} ج.م` }],
+      limitation: 'صافي الحركة ليس رصيد الخزينة؛ يلزم رصيد افتتاحي وتسويات وإثباتات نقدية لحساب الرصيد.',
+    };
+  }
+  if (/حجوزات|حجز|لم يحضر|no.show|reservation/.test(q)) {
+    const r = analytics.operations.reservations;
+    return {
+      intent: 'reservations', title: 'تحليل الحجوزات',
+      answer: `إجمالي الحجوزات ${r.total}؛ مؤكدة ${r.confirmed}؛ حضر أصحابها ${r.arrived}؛ ملغاة ${r.cancelled}؛ عدم حضور ${r.noShow}.`,
+      evidence: Object.entries(r).map(([label, value]) => ({ label, value })),
+      limitation: 'التحليل يعتمد على حالة الحجز المخزنة، ولا يثبت عدد الزوار الفعلي ما لم يتم تحديث حالة الوصول.',
+    };
+  }
+  if (/صيانة|أعطال|عطل|maintenance/.test(q)) {
+    return {
+      intent: 'maintenance', title: 'تحليل الصيانة',
+      answer: `تذاكر الصيانة المفتوحة ${analytics.kpis.openMaintenanceTickets}، والتكلفة الفعلية المسجلة ${analytics.kpis.maintenanceActualCost} جنيه، والمتبقي المعروف ${analytics.kpis.maintenanceOutstanding} جنيه.`,
+      evidence: [{ label: 'إجمالي التذاكر', value: analytics.operations.maintenance.count }, { label: 'مكتملة', value: analytics.operations.maintenance.completed }, { label: 'تكلفة مدفوعة', value: `${analytics.operations.maintenance.paid} ج.م` }],
+      limitation: 'المتبقي يحسب فقط من التكلفة الفعلية والمبلغ المدفوع المسجلين؛ القيم الناقصة لا تُقدّر.',
+    };
+  }
+  if (/حضور|انصراف|ورديات|attendance|shift/.test(q)) {
+    return {
+      intent: 'attendance', title: 'تحليل الحضور والورديات',
+      answer: `سجلات الحضور ${analytics.operations.attendance.records}، ساعات العمل المكتملة ${analytics.kpis.attendanceHours}، سجلات حضور مفتوحة ${analytics.kpis.openAttendanceRecords}، ورديات مفتوحة ${analytics.kpis.openShifts}.`,
+      evidence: [{ label: 'سجلات مكتملة', value: analytics.operations.attendance.completed }, { label: 'سجلات مفتوحة', value: analytics.operations.attendance.open }, { label: 'فروق الخزينة', value: `${analytics.kpis.cashVariance} ج.م` }],
+      limitation: 'ساعات العمل تجمع فقط سجلات لها وقت دخول وخروج صحيحان؛ لا يتم تقدير ساعات السجلات المفتوحة.',
     };
   }
   if (/تحصيل|مستحق|غير مدفوع|ديون|متأخر|collection|unpaid|due/.test(q)) {
@@ -922,6 +1011,14 @@ export function exportAnalyticsCsv(analytics) {
     ['الفواتير المدفوعة جزئيًا', analytics.kpis.partiallyPaidInvoices, 'فاتورة'],
     ['نسبة الخصم', analytics.kpis.discountRatePercent ?? 'غير متاحة', '%'],
     ['تكاليف الرواتب المسجلة', analytics.kpis.payrollNet, 'EGP'],
+    ['المصروفات التشغيلية', analytics.kpis.operatingExpenses, 'EGP'],
+    ['المشتريات المسجلة', analytics.kpis.purchaseSpend, 'EGP'],
+    ['صافي حركة الخزينة', analytics.kpis.cashNet, 'EGP'],
+    ['عدد الحجوزات', analytics.kpis.reservations, 'حجز'],
+    ['حالات عدم الحضور', analytics.kpis.reservationNoShows, 'حجز'],
+    ['ساعات العمل المكتملة', analytics.kpis.attendanceHours, 'ساعة'],
+    ['تذاكر الصيانة المفتوحة', analytics.kpis.openMaintenanceTickets, 'تذكرة'],
+    ['المتبقي المعروف للصيانة', analytics.kpis.maintenanceOutstanding, 'EGP'],
     ['تكلفة البضاعة المباعة', analytics.kpis.costOfGoodsSold ?? 'غير متاحة', 'EGP'],
     ['مجمل الربح', analytics.kpis.grossProfit ?? 'غير متاح', 'EGP'],
     ...analytics.branches.map((branch) => [branch.label, branch.netSales, 'EGP']),
