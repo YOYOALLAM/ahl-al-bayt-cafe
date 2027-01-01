@@ -48,7 +48,7 @@ Deno.serve(async (req: Request) => {
     if (!employeeKey || employeeKey.length > 120 || !/^[A-Za-z0-9_-]+$/.test(employeeKey)) return json({ error: 'Invalid employee key' }, 400);
     if (!displayName) return json({ error: 'Employee display name is required' }, 400);
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 254) return json({ error: 'Invalid employee email' }, 400);
-    if (!['cashier', 'kitchen', 'delivery'].includes(role)) return json({ error: 'Role is not allowed for staff invitations' }, 400);
+    if (!['cashier', 'kitchen', 'delivery', 'manager'].includes(role)) return json({ error: 'Role is not allowed for staff invitations' }, 400);
     if (!['KAFR_EL_ARAB', 'EL_SHOROUK_2'].includes(branchCode)) return json({ error: 'Select one valid branch for this employee' }, 400);
     const { data: ownerMembership, error: ownerError } = await admin.from('cafe_memberships')
       .select('org_id,user_id,role,active,branch_code').eq('org_id', orgId).eq('user_id', userData.user.id).eq('role', 'owner').eq('active', true).maybeSingle();
