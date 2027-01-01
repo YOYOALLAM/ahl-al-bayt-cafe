@@ -22,7 +22,7 @@ test('branch manager is a real local role with branch-only navigation', () => {
 test('branch managers can use the deep advisor only within their assigned branch', () => {
   assert.match(pos, /advisorBranchScope/);
   assert.match(pos, /'shiftHistoryFilter','reservationBranchFilter','advisorBranchScope'/);
-  assert.match(pos, /currentUser\\?\\.role==='manager'\\?currentUser\\.branch/);
+  assert.match(pos, /currentUser\?\.role==='manager'\?currentUser\.branch/);
   assert.match(pos, /buildPhase6FromPosState\\(state,options\\)/);
 });
 
