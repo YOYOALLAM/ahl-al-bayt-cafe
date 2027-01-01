@@ -1783,7 +1783,7 @@ const originalAuthSetPassword=authSetStoredPassword;
 const staffPolicy='staff-pin4-v62';
 const ownerPolicy='esa-alpha-num-v62';
 const staffRoles=['cashier','kitchen','delivery','manager'];
-const managerPages=ALL_ROLE_PAGES.filter(id=>!['branches','users','suppliers','coupons','qrmenu','advisor','cloud','settings'].includes(id));
+const managerPages=ALL_ROLE_PAGES.filter(id=>!['branches','users','customers','suppliers','coupons','qrmenu','advisor','cloud','settings'].includes(id));
 managerPages.push('attendance','reservations','supplierPayments','cashMovements','cashHandovers','maintenanceTickets','deliveryZones','deliveryCollections','purchases');
 const pageRoles={owner:ALL_ROLE_PAGES,manager:managerPages,cashier:['cashier','invoices'],kitchen:['kitchen'],delivery:['delivery']};
 ROLE_PAGES.owner=ALL_ROLE_PAGES;ROLE_PAGES.manager=pageRoles.manager;ROLE_PAGES.cashier=pageRoles.cashier;ROLE_PAGES.kitchen=pageRoles.kitchen;ROLE_PAGES.delivery=pageRoles.delivery;
