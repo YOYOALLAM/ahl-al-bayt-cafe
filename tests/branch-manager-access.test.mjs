@@ -49,9 +49,9 @@ test('all inline POS scripts parse successfully without executing browser code',
     .filter((match) => !/\bsrc\s*=/.test(match[1]) && match[2].trim());
   assert.ok(scripts.length > 10, 'POS must retain its modular inline script set');
   scripts.forEach((match, index) => {
-    assert.doesNotThrow(
-      () => new vm.Script(match[2], { filename: `pos-inline-${index + 1}.js` }),
-      `inline POS script ${index + 1} must parse`,
-    );
+    let syntaxError = null;
+    try { new vm.Script(match[2], { filename: `pos-inline-${index + 1}.js` }); }
+    catch (error) { syntaxError = error; }
+    assert.equal(syntaxError, null, syntaxError?.stack || `inline POS script ${index + 1} must parse`);
   });
 });
