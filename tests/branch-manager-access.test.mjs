@@ -2,10 +2,11 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 
-const [pos, staff, migration] = await Promise.all([
+const [pos, staff, migration, followUpMigration] = await Promise.all([
   readFile(new URL('../pos.html', import.meta.url), 'utf8'),
   readFile(new URL('../supabase/functions/cafe-staff-admin/index.ts', import.meta.url), 'utf8'),
   readFile(new URL('../supabase/migrations/20270101202201_enable_branch_manager_scoped_access.sql', import.meta.url), 'utf8'),
+  readFile(new URL('../supabase/migrations/20270101202633_preserve_staff_sync_permissions_and_scope_managers.sql', import.meta.url), 'utf8'),
 ]);
 
 test('branch manager is a real local role with branch-only navigation', () => {
