@@ -4367,7 +4367,7 @@ renderFinance14();
    setDefaultDates();
    const from=$('advisorFrom')?.value||undefined,to=$('advisorTo')?.value||undefined;
    if(from&&to&&from>to)throw new Error('تاريخ البداية يجب ألا يكون بعد تاريخ النهاية.');
-   const mod=await loadModule(),options={branch:scopeOptions(),from,to};
+   const mod=await loadModule(),options={branch:scopeOptions(),from,to,includeCostData:currentUser?.role!=='manager'};
    lastAnalytics=mod.buildPhase6FromPosState(state,options);
    lastPlan=mod.buildPhase6ActionPlan(lastAnalytics);
    renderAnalytics(lastAnalytics,lastPlan);
