@@ -570,3 +570,15 @@ test('sync-record adapter aggregates branch operations without returning custome
   assert.equal(result.kpis.attendanceHours, 8);
   assert.doesNotMatch(serialized, /Private Customer|01000000000|Private note|Private Staff/);
 });
+
+test('branch-manager advisor mode suppresses owner-only inventory and invoice cost data', () => {
+  const state = {
+    invoices: baseInvoices.slice(0, 1),
+    inventoryCosts: [{ branch: 'KAFR_EL_ARAB', productId: 'P1', unitCost: 10 }],
+    invoiceCostSnapshots: [{ branch: 'KAFR_EL_ARAB', invoiceId: 'I1', totalCost: 40, complete: true }],
+  };
+  const managerView = buildPhase6FromPosState(state, { branch: 'KAFR_EL_ARAB', includeCostData: false });
+  assert.equal(managerView.kpis.grossProfit, null);
+  assert.equal(managerView.dataQuality.inventoryCostRows, 0);
+  assert.equal(managerView.dataQuality.invoiceCostSnapshotRows, 0);
+});
