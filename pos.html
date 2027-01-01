@@ -4352,7 +4352,8 @@ renderFinance14();
    {label:'ورديات مفتوحة',value:k.openShifts},
    {label:'ورديات مغلقة',value:analytics.operations.shifts.closed},
   ]);
-  renderRows('advisorDeepDataQuality',Object.entries(q).map(([label,value])=>({label,value:value===null?'غير متاح ضمن نطاق الفرع':value})));
+  const qualityLabels={validInvoices:'فواتير صالحة',excludedInvoices:'فواتير مستبعدة',unusableInvoiceRows:'صفوف فواتير غير صالحة',invoicesWithoutBranch:'فواتير بلا فرع',invoicesWithoutDate:'فواتير بلا تاريخ',invoicesWithUnknownPaymentState:'حالة دفع غير معروفة',inventoryRows:'سجلات المخزون',lowStockRows:'أصناف منخفضة المخزون',payrollRows:'سجلات الرواتب',inventoryCostRows:'سجلات تكلفة المخزون',invoiceCostSnapshotRows:'لقطات تكلفة الفواتير',invoicesWithCompleteCosts:'فواتير بتكلفة مكتملة',costCoveragePercent:'تغطية التكلفة',webOrders:'طلبات الموقع',employeeRows:'سجلات الموظفين',expenseRows:'سجلات المصروفات',purchaseRows:'سجلات المشتريات',cashMovementRows:'حركات الخزينة',reservationRows:'الحجوزات',attendanceRows:'سجلات الحضور',shiftRows:'الورديات',maintenanceRows:'تذاكر الصيانة',operationRowsMissingBranch:'سجلات تشغيلية بلا فرع',operationRowsMissingDate:'سجلات تشغيلية بلا تاريخ'};
+  renderRows('advisorDeepDataQuality',Object.entries(q).map(([key,value])=>({label:qualityLabels[key]||key,value:value===null?'غير متاح ضمن نطاق الفرع':value})));
   $('advisorDeepForecast').textContent=analytics.forecast.eligible
    ?'التوقع متاح بدرجة ثقة '+(analytics.forecast.confidence==='medium'?'متوسطة':'منخفضة')+'؛ الأيام السبعة القادمة: '+analytics.forecast.days.map(x=>x.date+' '+money(x.expectedSales)).join(' · ')
    :'التوقع غير متاح: '+analytics.forecast.reason;
