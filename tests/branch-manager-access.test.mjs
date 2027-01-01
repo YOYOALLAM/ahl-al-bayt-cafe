@@ -16,7 +16,14 @@ test('branch manager is a real local role with branch-only navigation', () => {
   assert.match(pos, /ROLE_NAMES\.manager='مدير الفرع'/);
   assert.match(pos, /window\.authCanManageBranch=function\(targetBranch\)/);
   assert.match(pos, /currentUser\.role==='manager'&&!!targetBranch&&targetBranch===currentUser\.branch/);
-  assert.match(pos, /!\['branches','users','customers','suppliers','coupons','qrmenu','advisor','cloud','settings'\]\.includes\(id\)/);
+  assert.match(pos, /!\['branches','users','customers','suppliers','coupons','qrmenu','cloud','settings'\]\.includes\(id\)/);
+});
+
+test('branch managers can use the deep advisor only within their assigned branch', () => {
+  assert.match(pos, /advisorBranchScope/);
+  assert.match(pos, /'shiftHistoryFilter','reservationBranchFilter','advisorBranchScope'/);
+  assert.match(pos, /currentUser\\?\\.role==='manager'\\?currentUser\\.branch/);
+  assert.match(pos, /buildPhase6FromPosState\\(state,options\\)/);
 });
 
 test('branch managers cannot sync GLOBAL records or another branch', () => {
