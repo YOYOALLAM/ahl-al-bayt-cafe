@@ -137,6 +137,19 @@ try {
   assert.equal(outcome.calls[2].args.p_cash_movement.payload.amount, 20);
   assert.equal(outcome.calls[3].args.p_payment.payload.amount, 5);
   assert.equal(outcome.calls[3].args.p_cash_movement, null);
+  const shiftExpected = await page.evaluate(() => {
+    state.invoices = [];
+    state.expenses = [];
+    state.purchases = [
+      { id: 'PUR-CASH-1', shiftId: 'SHIFT-QA', payment: 'نقدي', total: 20 },
+      { id: 'PUR-LEGACY-1', shiftId: 'SHIFT-QA', payment: 'نقدي', total: 10 },
+    ];
+    state.cashMovements = [
+      { id: 'CM-PUR-PUR-CASH-1', shiftId: 'SHIFT-QA', direction: 'out', amount: 20, type: 'supplier_purchase' },
+    ];
+    return shiftExpected({ id: 'SHIFT-QA', openingCash: 100 });
+  });
+  assert.equal(shiftExpected, 70, 'new purchase cash movements must not be deducted twice; legacy cash purchases remain included');
   assert.deepEqual(outcome.counts, [2, 3, 4, 2, 4]);
   assert.deepEqual(outcome.handled, [2, 3, 4, 2, 4]);
   assert.equal(outcome.calls[3].args.p_transfer_id, 'TRF-QA-TRANSFER-01');
@@ -147,6 +160,7 @@ try {
   console.log('PASS: manual stock changes use the atomic stock-adjustment RPC');
   console.log('PASS: supplier receipt commits purchase, inventory and movement as one bundle');
   console.log('PASS: cash supplier purchases also commit a cash-drawer outflow in the same bundle');
+  console.log('PASS: shift reconciliation does not double-count cash supplier purchases');
   console.log('PASS: supplier payments update the purchase balance and payment ledger atomically');
   console.log('PASS: non-cash supplier payments do not create a cash-drawer movement');
   console.log('PASS: inter-branch transfers use the existing owner-only atomic transfer RPC');
