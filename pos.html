@@ -1362,7 +1362,7 @@ function addStock(){
  item.unit='وحدة';
  if(min!==null)item.min=min;
  item.updatedAt=stamp;
- state.moves.push({id:'MV_'+Date.now()+'_'+Math.random().toString(36).slice(2,6),date:stamp,branch:selectedBranch,ingredient:product.name,type:previous===0?'رصيد افتتاحي':'وارد',qty,unit:'وحدة',note:previous===0?'إضافة رصيد للمشروب':'إضافة كمية جديدة من شاشة المخزون'});
+ state.moves.push({id:'MV_'+Date.now()+'_'+Math.random().toString(36).slice(2,6),date:stamp,branch:selectedBranch,ingredient:product.name,productId,type:previous===0?'رصيد افتتاحي':'وارد',qty,unit:'وحدة',note:previous===0?'إضافة رصيد للمشروب':'إضافة كمية جديدة من شاشة المخزون'});
  if(!saveState()){state=normalizeState(JSON.parse(snapshot));renderAll();return;}
  $('stockQty').value='';
  window.ahlAuditEvent?.('إضافة مخزون مشروب','مخزون',product.name+' · +'+qty+' وحدة',selectedBranch);
@@ -1377,7 +1377,7 @@ function adjustStock(id,op){
  let raw=prompt(label);if(raw===null)return;let n=Number(raw);if(!Number.isFinite(n)||n<=0)return toast('الكمية غير صحيحة');if(op!=='in'&&n>Number(x.qty))return toast('الكمية أكبر من المخزون المتاح');
  let reason='';if(op==='waste'||op==='out'){reason=prompt(op==='waste'?'اكتب سبب الهالك (انتهاء صلاحية، تلف، خطأ تحضير...)':'اكتب سبب الصرف اليدوي:');if(reason===null)return;if(!reason.trim())return toast('يجب كتابة سبب الحركة');}
  const snap=JSON.stringify(state),stamp=now(),before=Number(x.qty)||0;x.qty=Number((before+(op==='in'?n:-n)).toFixed(3));x.updatedAt=stamp;
- state.moves.push({id:'mv'+Date.now(),date:stamp,branch:x.branch,ingredient:x.name,type:op==='in'?'وارد':op==='waste'?'هالك':'صرف يدوي',qty:n,unit:x.unit,note:reason.trim()});
+ state.moves.push({id:'mv'+Date.now(),date:stamp,branch:x.branch,ingredient:x.name,productId:x.productId,type:op==='in'?'وارد':op==='waste'?'هالك':'صرف يدوي',qty:n,unit:x.unit,note:reason.trim()});
  if(!saveState()){state=normalizeState(JSON.parse(snap));renderAll();return;}
  renderAll();window.ahlAuditEvent?.(op==='waste'?'تسجيل هالك':op==='in'?'استلام وارد':'صرف مخزون','مخزون',x.name+' · '+n+' '+x.unit+' · '+reason,x.branch);toast(op==='waste'?'تم تسجيل الهالك وخصمه من المخزون':'تم تحديث المخزون');
 }
@@ -1476,7 +1476,7 @@ function addPurchase(){
   else {stock.costPerUnit=0;stock.costStatus='مراجعة مطلوبة — تكلفة الرصيد السابق غير معروفة';costStatus=stock.costStatus;}
  }
  const payment=$('purchasePayment').value,activeShift=activeShiftForCurrent();
- const pur={id:'PUR-'+Date.now(),date:stamp,branch:selectedBranch,supplierId:supplier.id,supplierName:supplier.name,item:product.name,productId,ingredientId:stock.id,qty,unit:'وحدة',unitCost:cost,total:Number((qty*cost).toFixed(2)),payment,shiftId:payment==='نقدي'?(activeShift?.id||null):null,reference:ref,previousQty:oldQty,previousUnitCost:oldCost,appliedUnitCost:Number(stock.costPerUnit)||0};
+ const pur={id:'PUR-'+Date.now(),date:stamp,branch:selectedBranch,supplierId:supplier.id,supplierName:supplier.name,item:product.name,productId,ingredientId:stock.id,qty,unit:'وحدة',unitCost:cost,total:Number((qty*cost).toFixed(2)),payment,paymentStatus:payment==='آجل'?'unpaid':'paid',shiftId:payment==='نقدي'?(activeShift?.id||null):null,reference:ref,previousQty:oldQty,previousUnitCost:oldCost,appliedUnitCost:Number(stock.costPerUnit)||0};
  state.purchases.push(pur);
  state.moves.push({id:'MV-PUR-'+Date.now(),date:stamp,branch:selectedBranch,ingredient:product.name,productId,type:'استلام مشروب',qty,unit:'وحدة',note:'المورد: '+supplier.name+' · تكلفة الوحدة '+money(cost)+(ref?' · '+ref:'')});
  if(!saveState()){state=normalizeState(JSON.parse(snap));renderAll();return;}
@@ -4479,6 +4479,18 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
    try{await fn()}catch(e){throw new Error('تعذر اعتماد '+kind+' ذريًا؛ لم يتم السماح برفع سجلاته منفصلة. '+(e?.message||e));}
   };
 
+  // Supplier directory records are global and must exist before a branch receipt can reference them.
+  for(const supplier of rows.filter(r=>r.entity==='suppliers'&&r.branch_code==='GLOBAL')){
+   const clean={org_id:orgId,branch_code:'GLOBAL',entity:'suppliers',record_key:supplier.record_key,payload:supplier.payload||{},deleted:Boolean(supplier.deleted),updated_by:cloudSession.user.id,updated_at:supplier.updated_at||new Date().toISOString()};
+   let result;
+   if(Number(supplier._baseRevision)===0)result=await cloudClient.from('cafe_sync_records').insert(clean).select('revision').maybeSingle();
+   else result=await cloudClient.from('cafe_sync_records').update(clean).eq('org_id',orgId).eq('branch_code','GLOBAL').eq('entity','suppliers').eq('record_key',supplier.record_key).eq('revision',Number(supplier._baseRevision)).select('revision').maybeSingle();
+   if(result.error)throw new Error('تعذر حفظ سجل المورد المركزي '+supplier.record_key+': '+result.error.message);
+   if(!result.data)throw new Error('تعارض في سجل المورد '+supplier.record_key+'؛ حدّث بيانات السحابة قبل إعادة المحاولة.');
+   const saved={org_id:orgId,branch_code:'GLOBAL',entity:'suppliers',record_key:supplier.record_key,payload:clean.payload,deleted:clean.deleted,revision:result.data.revision,updated_by:clean.updated_by,updated_at:clean.updated_at};
+   await v15ApplyRows([saved],remote,newBaseline);context.uploaded++;mark(supplier);
+  }
+
   // Supplier receipts must commit purchase + finished-drink stock + movement together.
   const purchases=rows.filter(r=>r.entity==='purchases'&&Number(r._baseRevision)===0);
   for(const purchase of purchases){
@@ -4532,18 +4544,19 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
  }
  window.ahlV15CommitOperations=v15CommitOperations;
 
- // Queue only after a successful local save; offline use remains available and sync retries later.
- const v15Wrap=(name,after)=>{
+ // Queue cloud synchronization after successful local operations; local/offline mode remains supported.
+ const v15Wrap=(name)=>{
   const original=window[name];
   if(typeof original!=='function'||original.__v15Wrapped)return;
   const wrapped=function(){const before=JSON.stringify({
-    inventory:state.inventory,purchases:state.purchases,supplierPayments:state.supplierPayments,moves:state.moves,cashMovements:state.cashMovements
+    inventory:state.inventory,purchases:state.purchases,suppliers:state.suppliers,moves:state.moves,cashMovements:state.cashMovements
   });const result=original.apply(this,arguments);const afterState=JSON.stringify({
-    inventory:state.inventory,purchases:state.purchases,supplierPayments:state.supplierPayments,moves:state.moves,cashMovements:state.cashMovements
+    inventory:state.inventory,purchases:state.purchases,suppliers:state.suppliers,moves:state.moves,cashMovements:state.cashMovements
   });if(before!==afterState&&cloudClient&&cloudSession)queueCloudSync();return result;};
   wrapped.__v15Wrapped=true;window[name]=wrapped;
  };
- ['addStock','addPurchase','saveSupplierPayment69'].forEach(name=>v15Wrap(name));
+ ['addStock','addPurchase','addSupplier'].forEach(v15Wrap);
+ document.getElementById('supplierPaySave')?.addEventListener('click',()=>setTimeout(()=>{if(cloudClient&&cloudSession)queueCloudSync()},0));
 })();
 </script>
 
