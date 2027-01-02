@@ -44,8 +44,8 @@ export function buildOnlineOrderPayload({
   idempotencyKey, orderType = "pickup", deliveryZoneId = "", deliveryAddress = "",
   deliveryLatitude = null, deliveryLongitude = null,
 }) {
-  const branchCode = branch === "كفر العرب" ? "KAFR_EL_ARAB" : branch === "الشروق 2" ? "EL_SHOUROUK_2" : branch;
-  if (!["KAFR_EL_ARAB", "EL_SHOUROUK_2"].includes(branchCode)) throw new TypeError("فرع الطلب غير صحيح.");
+  const branchCode = branch === "كفر العرب" ? "KAFR_EL_ARAB" : ["الشروق 2","EL_SHOUROUK_2","EL_SHOROUK_2"].includes(branch) ? "EL_SHOROUK_2" : branch;
+  if (!["KAFR_EL_ARAB", "EL_SHOROUK_2"].includes(branchCode)) throw new TypeError("فرع الطلب غير صحيح.");
   const name = String(customerName ?? "").trim();
   if (name.length < 2 || name.length > 80) throw new TypeError("راجع اسم العميل.");
   const normalizedPhone = normalizeEgyptianPhone(phone);
