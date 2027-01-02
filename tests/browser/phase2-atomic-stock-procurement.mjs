@@ -50,6 +50,14 @@ try {
     cloudClient = {
       rpc: async (name, args) => {
         calls.push({ name, args });
+        if (name === 'cafe_transfer_finished_drink') {
+          const id = args.p_transfer_id, productId = args.p_product_id;
+          const source = row(args.p_source_branch, 'inventory', 'INV_KAFR_EL_ARAB_coffee', { id: 'INV_KAFR_EL_ARAB_coffee', productId, qty: 18, branch: 'كفر العرب', name: 'قهوة', unit: 'وحدة' }, 2);
+          const target = row(args.p_target_branch, 'inventory', 'INV_EL_SHOROUK_2_coffee', { id: 'INV_EL_SHOROUK_2_coffee', productId, qty: 22, branch: 'الشروق 2', name: 'قهوة', unit: 'وحدة' }, 2);
+          const out = row(args.p_source_branch, 'moves', 'TRF-' + id + '-OUT', { id: 'TRF-' + id + '-OUT', transferId: id, productId, type: 'تحويل صادر', qty: args.p_quantity }, 1);
+          const incoming = row(args.p_target_branch, 'moves', 'TRF-' + id + '-IN', { id: 'TRF-' + id + '-IN', transferId: id, productId, type: 'تحويل وارد', qty: args.p_quantity }, 1);
+          return { data: { success: true, sync_rows: [source, target, out, incoming] }, error: null };
+        }
         const specs = name === 'cafe_commit_stock_adjustment'
           ? [args.p_stock, args.p_movement]
           : name === 'cafe_commit_purchase_receipt'
