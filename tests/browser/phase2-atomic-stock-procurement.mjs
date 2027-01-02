@@ -127,6 +127,7 @@ try {
   assert.deepEqual(outcome.calls.map(x => x.name), [
     'cafe_commit_stock_adjustment',
     'cafe_commit_purchase_receipt',
+    'cafe_commit_purchase_receipt',
     'cafe_commit_supplier_payment',
     'cafe_transfer_finished_drink',
   ]);
@@ -152,10 +153,10 @@ try {
   assert.equal(shiftExpected, 70, 'new purchase cash movements must not be deducted twice; legacy cash purchases remain included');
   assert.deepEqual(outcome.counts, [2, 3, 4, 2, 4]);
   assert.deepEqual(outcome.handled, [2, 3, 4, 2, 4]);
-  assert.equal(outcome.calls[3].args.p_transfer_id, 'TRF-QA-TRANSFER-01');
-  assert.equal(outcome.calls[3].args.p_source_branch, 'KAFR_EL_ARAB');
-  assert.equal(outcome.calls[3].args.p_target_branch, 'EL_SHOROUK_2');
-  assert.equal(outcome.calls[3].args.p_quantity, 2);
+  assert.equal(outcome.calls[4].args.p_transfer_id, 'TRF-QA-TRANSFER-01');
+  assert.equal(outcome.calls[4].args.p_source_branch, 'KAFR_EL_ARAB');
+  assert.equal(outcome.calls[4].args.p_target_branch, 'EL_SHOROUK_2');
+  assert.equal(outcome.calls[4].args.p_quantity, 2);
   assert.deepEqual(errors, []);
   console.log('PASS: manual stock changes use the atomic stock-adjustment RPC');
   console.log('PASS: supplier receipt commits purchase, inventory and movement as one bundle');
