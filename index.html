@@ -2157,34 +2157,61 @@ async function refreshLastOnlineOrder(){
 async function submitOrder(form){
  if(onlineOrderBusy)return;
  const v=Object.fromEntries(new FormData(form).entries()),b=$('c4Branch').value,type=$('c4Type').value;
- if(!s.settings.ordersEnabled){notify('الطلبات الإلكترونية متوقفة من إعدادات الكافيه');return}
- if(type!=='pickup'){notify('التوصيل الأونلاين غير متاح حاليًا. المتاح هو الاستلام من الفرع فقط.');return}
+ if(!['pickup','delivery'].includes(type)){notify('نوع الاستلام غير صالح');return}
  if(!s.cart.length){notify('السلة فارغة');return}
  if(!v.name.trim()||!validEgyptPhone(v.phone)){notify('راجع الاسم ورقم الموبايل المصري');return}
- const tot=cartSum(b,'pickup');
+ const tot=cartSum(b,type);
  if(tot.offer){notify('استخدام الكوبونات في طلبات الإنترنت غير مفعّل بعد. أزل كود الخصم وأعد المحاولة.');return}
+ if(type==='delivery'){
+  if(!v.deliveryZoneId||!tot.zone||tot.zone.id!==v.deliveryZoneId){notify('اختر منطقة توصيل فعالة لهذا الفرع');return}
+  if(String(v.address||'').trim().length<8){notify('أدخل عنوان توصيل واضحًا من 8 إلى 400 حرف');return}
+ }
  if(!window.crypto?.randomUUID){notify('هذا المتصفح لا يدعم تأكيد الطلب الآمن. حدّث المتصفح ثم أعد المحاولة.');return}
  const apiModule=await import('./src/online-orders.mjs');
- const fingerprint=JSON.stringify({branch:b,name:v.name.trim(),phone:normalizePhone(v.phone),note:v.note||'',paymentMethod:v.paymentMethod||'cash',cart:s.cart.map(x=>({menuItemId:x.menuItemId||x.productId||x.baseName,qty:x.qty,sugar:x.sugar||'عادي',extraItemIds:x.extraItemIds||x.extras||[]}))});
+ const fingerprint=JSON.stringify({branch:b,orderType:type,deliveryZoneId:type==='delivery'?v.deliveryZoneId:'',deliveryAddress:type==='delivery'?String(v.address||'').trim():'',latitude:type==='delivery'?v.latitude||'':'',longitude:type==='delivery'?v.longitude||'':'',name:v.name.trim(),phone:normalizePhone(v.phone),note:v.note||'',paymentMethod:v.paymentMethod||'cash',cart:s.cart.map(x=>({menuItemId:x.menuItemId||x.productId||x.baseName,qty:x.qty,sugar:x.sugar||'عادي',extraItemIds:x.extraItemIds||x.extras||[]}))});
  const idempotencyKey=s.pendingOnlineOrder?.fingerprint===fingerprint?s.pendingOnlineOrder.idempotencyKey:window.crypto.randomUUID();
  s.pendingOnlineOrder={fingerprint,idempotencyKey};save();
  const button=form.querySelector('button[type="submit"]');onlineOrderBusy=true;if(button){button.disabled=true;button.textContent='جارٍ إرسال الطلب والتحقق من الخادم…'}
  try{
   const client=apiModule.createOnlineOrdersClient({baseUrl:ONLINE_ORDER_API_BASE,publishableKey:ONLINE_ORDER_PUBLISHABLE_KEY});
-  const availability=await client.status();
-  if(availability.enabled!==true)throw new Error(availability.reason||'الطلبات الإلكترونية متوقفة مؤقتًا حتى اعتماد إعدادات الخدمة والضريبة.');
-  const payload=apiModule.buildOnlineOrderPayload({branch:b,customerName:v.name,phone:v.phone,note:v.note||'',cart:s.cart,paymentMethod:v.paymentMethod||'cash',idempotencyKey});
+  const availability=await client.status(b);
+  if(availability.enabled!==true)throw new Error(availability.reason||'استقبال الطلبات متوقف حتى اعتماد إعدادات الخدمة والضريبة.');
+  if(type==='delivery'){
+   if(availability.delivery_enabled!==true)throw new Error('التوصيل غير مفعّل لهذا الفرع حاليًا.');
+   if(!Array.isArray(availability.delivery_zones)||!availability.delivery_zones.some(z=>String(z.id)===String(v.deliveryZoneId)))throw new Error('منطقة التوصيل لم تعد متاحة. حدّث الصفحة واختر منطقة أخرى.');
+  }
+  const payload=apiModule.buildOnlineOrderPayload({
+   branch:b,orderType:type,customerName:v.name,phone:v.phone,note:v.note||'',cart:s.cart,
+   paymentMethod:v.paymentMethod||'cash',idempotencyKey,
+   deliveryZoneId:type==='delivery'?v.deliveryZoneId:'',
+   deliveryAddress:type==='delivery'?String(v.address||'').trim():'',
+   deliveryLatitude:type==='delivery'?(v.latitude||null):null,
+   deliveryLongitude:type==='delivery'?(v.longitude||null):null
+  });
   const created=await client.create(payload);
   if(!created.order_no||!created.tracking_token)throw new Error('استجابة الخادم غير مكتملة. لم يتم إعلان نجاح الطلب.');
-  s.onlineOrderTrack={orderNo:created.order_no,branch:b,trackingToken:created.tracking_token,status:created.status||'pending',statusLabel:'تم استلام طلبك من الخادم — بانتظار تأكيد الفرع.',total:Number(created.total||0),subtotal:Number(created.subtotal||0),serviceAmount:Number(created.service_amount||0),taxAmount:Number(created.tax_amount||0),items:created.items||[],createdAt:created.created_at||new Date().toISOString()};
-  s.profile={name:v.name.trim(),phone:normalizePhone(v.phone),branch:b};s.branch=b;s.orderType='pickup';s.cart=[];s.pendingOnlineOrder=null;coupon='';save();setTab('track');notify('تم تسجيل الطلب أونلاين برقم '+created.order_no);
+  const zone=type==='delivery'?zonesFor(b).find(z=>z.id===created.delivery_zone_id):null;
+  s.onlineOrderTrack={
+   orderNo:created.order_no,branch:b,trackingToken:created.tracking_token,status:created.status||'pending',
+   statusLabel:'تم استلام طلبك من الخادم — بانتظار تأكيد الفرع.',orderType:created.order_type||type,
+   deliveryFee:Number(created.delivery_fee||0),deliveryZoneName:zone?.name||'',
+   total:Number(created.total||0),subtotal:Number(created.subtotal||0),
+   serviceAmount:Number(created.service_amount||0),taxAmount:Number(created.tax_amount||0),
+   items:created.items||[],createdAt:created.created_at||new Date().toISOString()
+  };
+  s.profile={name:v.name.trim(),phone:normalizePhone(v.phone),branch:b};s.branch=b;s.orderType='pickup';
+  s.cart=[];s.pendingOnlineOrder=null;s.selectedZoneId='';coupon='';save();setTab('track');
+  notify('تم تسجيل الطلب أونلاين برقم '+created.order_no);
  }catch(error){
   const message=error?.message||'تعذر إرسال الطلب. لم يتم تسجيل طلب محلي بدلًا من الخادم.';
   const badge=$('c4OnlineStatus');if(badge){badge.textContent=message;badge.className='c4-warning c4-online-offline'}
   notify(message);
- }finally{onlineOrderBusy=false;if(button){button.disabled=false;button.textContent='إرسال الطلب إلى الفرع'}}
+ }finally{
+  onlineOrderBusy=false;
+  if(button){button.disabled=false;button.textContent='إرسال الطلب إلى الفرع'}
+  if(tab==='order')void refreshOnlineOrderAvailability();
+ }
 }
-
 function submitBooking(form){const v=Object.fromEntries(new FormData(form).entries()),b=v.branch,party=Number(v.party);if(!s.settings.reservationsEnabled){notify('الحجوزات متوقفة مؤقتًا');return}if(!v.name.trim()||!validEgyptPhone(v.phone)||!Number.isInteger(party)||party<1||party>20||v.date<day()){notify('راجع الاسم والهاتف والتاريخ وعدد الأشخاص');return}const tables=p3Tables(b).filter(t=>Number(t.capacity)>=party);const reservations=p3().reservations||[];const t=tables.find(x=>!reservations.some(r=>r.branch===b&&r.tableId===x.id&&r.date===v.date&&r.time===v.time&&(r.status==='confirmed'||r.status==='pending')));if(!t){notify('لا توجد طاولة مناسبة متاحة في هذا الموعد');return}const reservation={id:id('WEB-RES'),branch:b,tableId:t.id,tableLabel:t.label||t.id,name:v.name.trim(),phone:normalizePhone(v.phone),party,date:v.date,time:v.time,status:'pending',source:'حجز الموقع الإلكتروني',note:v.note||'',createdAt:new Date().toLocaleString('ar-EG')};upsertCustomer(reservation.name,reservation.phone,b);emit('ahl:phase4sync',{type:'reservation',reservation});s.profile={name:reservation.name,phone:reservation.phone,branch:b};save();notify('تم تسجيل طلب الحجز في نموذج الفرع');$('c4Content').insertAdjacentHTML('beforeend',`<div class="c4-warning">تم استلام طلب الحجز رقم ${esc(reservation.id)} — يحتاج تأكيد الفرع قبل اعتباره حجزًا نهائيًا.</div>`)}
 function saveProfile(form){const v=Object.fromEntries(new FormData(form).entries());if(!v.name.trim()||!validEgyptPhone(v.phone)){notify('أدخل اسمًا ورقم هاتف مصريًا صحيحًا');return}const b=v.branch;s.profile={name:v.name.trim(),phone:normalizePhone(v.phone),branch:b};upsertCustomer(s.profile.name,s.profile.phone,b);save();renderPortal();notify('تم حفظ ملف العميل على هذا الجهاز')}
 function renderAdminWebsite(){const orders=p2Orders().filter(o=>o.source==='طلب الموقع الإلكتروني').filter(o=>o.branch===($('opsBranch')?.value||'KAFR_EL_ARAB')).slice().reverse();const res=(p3().reservations||[]).filter(r=>r.source==='حجز الموقع الإلكتروني'&&r.branch===($('opsBranch')?.value||'KAFR_EL_ARAB')).slice().reverse();const b=$('opsBranch')?.value||'KAFR_EL_ARAB';return `<div class="ops-module-head"><div><h3>مركز تحكم الموقع</h3><p>متابعة الطلبات والحجوزات القادمة من الموقع وإدارة إعدادات استقبالها.</p></div><span class="ops-chip">محلي تجريبي</span></div><div class="c4-demo-note">التحديثات تظهر هنا في بيانات العرض على هذا الجهاز فقط. لم يتم ربطه بسيرفر أو حساب مالك محمي.</div><div class="ops-stats" style="grid-template-columns:repeat(3,1fr)"><div class="ops-stat"><span>طلبات الموقع</span><b>${orders.length}</b></div><div class="ops-stat"><span>حجوزات الموقع</span><b>${res.length}</b></div><div class="ops-stat"><span>استقبال الطلبات</span><b>${s.settings.ordersEnabled?'مفتوح':'متوقف'}</b></div></div><div class="ops-card"><h4>إعدادات استقبال الموقع — ${BR[b]}</h4><form id="c4AdminSettings" class="ops-form"><label class="c4-check"><input type="checkbox" name="ordersEnabled" ${s.settings.ordersEnabled?'checked':''}> استقبال الطلبات الإلكترونية</label><label class="c4-check"><input type="checkbox" name="reservationsEnabled" ${s.settings.reservationsEnabled?'checked':''}> استقبال الحجوزات الإلكترونية</label><div class="ops-field"><label>رسوم التوصيل الافتراضية (ج.م)</label><input name="deliveryFee" type="number" min="0" step="0.01" value="${Number(s.settings.deliveryFee[b]||0)}"></div><div class="ops-field"><label>الحد الأدنى للطلب (ج.م)</label><input name="minOrder" type="number" min="0" step="0.01" value="${Number(s.settings.minOrder||0)}"></div><button class="ops-btn primary">حفظ الإعدادات التجريبية</button></form></div><div class="ops-card"><h4>الطلبات الواردة</h4>${orders.length?`<div class="c4-admin-list">${orders.map(o=>`<div class="c4-admin-order"><strong>${esc(o.number)} · ${egp(o.total)}</strong><small>${esc(o.customerName)} · ${esc(o.customerPhone)} · ${esc(o.orderType==='delivery'?'توصيل':'استلام')}</small><small>${o.items.map(i=>esc(i.name)+' × '+i.qty).join('، ')}</small><small>الحالة: ${esc(o.status)}</small></div>`).join('')}</div>`:'<div class="ops-empty">لا توجد طلبات موقع لهذا الفرع.</div>'}</div><div class="ops-card"><h4>حجوزات العملاء</h4>${res.length?`<div class="c4-admin-list">${res.map(r=>`<div class="c4-admin-order"><strong>${esc(r.name)} · ${esc(r.tableLabel)}</strong><small>${esc(r.phone)} · ${esc(r.date)} ${esc(r.time)} · ${r.party} أشخاص</small><small>الحالة: ${r.status==='pending'?'بانتظار التأكيد':r.status==='confirmed'?'مؤكد':'ملغي'}</small>${r.status==='pending'?`<div class=\"c4-inline-actions\"><button class=\"ops-btn primary\" data-c4resaction=\"approve\" data-id=\"${esc(r.id)}\">اعتماد الحجز</button><button class=\"ops-btn\" data-c4resaction=\"reject\" data-id=\"${esc(r.id)}\">رفض</button></div>`:''}</div>`).join('')}</div>`:'<div class="ops-empty">لا توجد حجوزات إلكترونية لهذا الفرع.</div>'}</div>`}
