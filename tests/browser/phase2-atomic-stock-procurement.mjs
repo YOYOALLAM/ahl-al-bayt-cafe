@@ -61,12 +61,12 @@ try {
         const specs = name === 'cafe_commit_stock_adjustment'
           ? [args.p_stock, args.p_movement]
           : name === 'cafe_commit_purchase_receipt'
-            ? [args.p_purchase, args.p_stock, args.p_movement]
+            ? [args.p_purchase, args.p_stock, args.p_movement, ...(args.p_cash_movement ? [args.p_cash_movement] : [])]
             : [args.p_purchase, args.p_payment, ...(args.p_cash_movement ? [args.p_cash_movement] : [])];
         const entities = name === 'cafe_commit_stock_adjustment'
           ? ['inventory', 'moves']
           : name === 'cafe_commit_purchase_receipt'
-            ? ['purchases', 'inventory', 'moves']
+            ? ['purchases', 'inventory', 'moves', ...(args.p_cash_movement ? ['cashMovements'] : [])]
             : ['purchases', 'supplierPayments', ...(args.p_cash_movement ? ['cashMovements'] : [])];
         return { data: { success: true, sync_rows: specs.map((spec, i) => row(args.p_branch_code, entities[i], spec.record_key, spec.payload, 2)) }, error: null };
       },
@@ -85,6 +85,16 @@ try {
       { ...row(branch, 'purchases', purchase.id, purchase), _baseRevision: 0 },
       { ...row(branch, 'inventory', stock.id, { ...stock, qty: 24 }), _baseRevision: 1 },
       { ...row(branch, 'moves', receiptMove.id, receiptMove), _baseRevision: 0 },
+    ], new Map(), 'qa-org', {});
+
+    const cashPurchase = { ...purchase, id: 'PUR-QA-CASH', payment: 'نقدي', paymentStatus: 'paid', shiftId: 'SHIFT-QA', total: 20, unitCost: 10, qty: 2 };
+    const cashReceiptMove = { ...receiptMove, id: 'MV-PUR-QA-CASH', note: 'المورد: مورد اختبار · تكلفة الوحدة 10' };
+    const purchaseCashMovement = { id: 'CM-PUR-PUR-QA-CASH', branch: 'كفر العرب', shiftId: 'SHIFT-QA', direction: 'out', amount: 20, type: 'supplier_purchase', note: 'شراء من المورد مورد اختبار' };
+    const cashPurchaseResult = await window.ahlV15CommitOperations([
+      { ...row(branch, 'purchases', cashPurchase.id, cashPurchase), _baseRevision: 0 },
+      { ...row(branch, 'inventory', stock.id, { ...stock, qty: 26 }), _baseRevision: 1 },
+      { ...row(branch, 'moves', cashReceiptMove.id, cashReceiptMove), _baseRevision: 0 },
+      { ...row(branch, 'cashMovements', purchaseCashMovement.id, purchaseCashMovement), _baseRevision: 0 },
     ], new Map(), 'qa-org', {});
 
     const updatedPurchase = { ...purchase, paymentStatus: 'partial', lastPaymentAt: new Date().toISOString() };
@@ -109,8 +119,8 @@ try {
 
     return {
       calls: calls.map(c => ({ name: c.name, args: c.args })),
-      counts: [stockResult.uploaded, purchaseResult.uploaded, paymentResult.uploaded, transferResult.uploaded],
-      handled: [stockResult.handledKeys.size, purchaseResult.handledKeys.size, paymentResult.handledKeys.size, transferResult.handledKeys.size],
+      counts: [stockResult.uploaded, purchaseResult.uploaded, cashPurchaseResult.uploaded, paymentResult.uploaded, transferResult.uploaded],
+      handled: [stockResult.handledKeys.size, purchaseResult.handledKeys.size, cashPurchaseResult.handledKeys.size, paymentResult.handledKeys.size, transferResult.handledKeys.size],
     };
   });
 
@@ -123,10 +133,12 @@ try {
   assert.equal(outcome.calls[0].args.p_movement.payload.productId, 'coffee');
   assert.equal(outcome.calls[1].args.p_purchase.payload.paymentStatus, 'unpaid');
   assert.equal(outcome.calls[1].args.p_stock.payload.qty, 24);
-  assert.equal(outcome.calls[2].args.p_payment.payload.amount, 5);
-  assert.equal(outcome.calls[2].args.p_cash_movement, null);
-  assert.deepEqual(outcome.counts, [2, 3, 2, 4]);
-  assert.deepEqual(outcome.handled, [2, 3, 2, 4]);
+  assert.equal(outcome.calls[2].args.p_cash_movement.payload.type, 'supplier_purchase');
+  assert.equal(outcome.calls[2].args.p_cash_movement.payload.amount, 20);
+  assert.equal(outcome.calls[3].args.p_payment.payload.amount, 5);
+  assert.equal(outcome.calls[3].args.p_cash_movement, null);
+  assert.deepEqual(outcome.counts, [2, 3, 4, 2, 4]);
+  assert.deepEqual(outcome.handled, [2, 3, 4, 2, 4]);
   assert.equal(outcome.calls[3].args.p_transfer_id, 'TRF-QA-TRANSFER-01');
   assert.equal(outcome.calls[3].args.p_source_branch, 'KAFR_EL_ARAB');
   assert.equal(outcome.calls[3].args.p_target_branch, 'EL_SHOROUK_2');
@@ -134,6 +146,7 @@ try {
   assert.deepEqual(errors, []);
   console.log('PASS: manual stock changes use the atomic stock-adjustment RPC');
   console.log('PASS: supplier receipt commits purchase, inventory and movement as one bundle');
+  console.log('PASS: cash supplier purchases also commit a cash-drawer outflow in the same bundle');
   console.log('PASS: supplier payments update the purchase balance and payment ledger atomically');
   console.log('PASS: non-cash supplier payments do not create a cash-drawer movement');
   console.log('PASS: inter-branch transfers use the existing owner-only atomic transfer RPC');
