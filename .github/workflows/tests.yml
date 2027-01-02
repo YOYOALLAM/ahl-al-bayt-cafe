@@ -48,3 +48,5 @@ jobs:
         run: node tests/browser/online-orders-customer.mjs
       - name: Run POS finished-drink inventory browser regression test
         run: node tests/browser/pos-finished-drink-stock.mjs
+      - name: Run Phase 2 atomic stock and procurement browser regression test
+        run: node tests/browser/phase2-atomic-stock-procurement.mjs
