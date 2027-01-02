@@ -46,3 +46,5 @@ jobs:
         run: node tests/browser/pos-branch-manager-advisor.mjs
       - name: Run customer online-order browser smoke test
         run: node tests/browser/online-orders-customer.mjs
+      - name: Run POS finished-drink inventory browser regression test
+        run: node tests/browser/pos-finished-drink-stock.mjs
