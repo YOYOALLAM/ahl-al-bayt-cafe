@@ -44,7 +44,8 @@ async function orderServiceStatus(b:any={}){
  const enabled=settings.webOrdersEnabled===true&&settings.taxSettingsConfirmed===true;
  const serviceRate=Number(settings.service||0),taxRate=Number(settings.tax||0);
  if(!Number.isFinite(serviceRate)||!Number.isFinite(taxRate)||serviceRate<0||serviceRate>20||taxRate<0||taxRate>20)throw new Error("تعذر قراءة إعدادات الرسوم والضريبة.");
- const branch=String(b.branch_code||"");
+ const requestedBranch=String(b.branch_code||"");
+ const branch=requestedBranch==="EL_SHOUROUK_2"?"EL_SHOROUK_2":requestedBranch;
  const delivery=await deliveryConfig(branch);
  const supportedOrderTypes=["pickup",...(delivery.enabled?["delivery"]:[])];
  const supportedPaymentMethods=["cash_at_pickup","card_at_pickup","wallet_at_pickup",...(delivery.enabled?["cash_on_delivery"]:[])];
@@ -154,5 +155,12 @@ Deno.serve(async(req:Request)=>{
  if(req.headers.get("apikey")!==PUB)return res({ok:false,error:"Unauthorized"},401);
  let b:any;try{b=await req.json()}catch{return res({ok:false,error:"Invalid JSON"},400)}
  try{const a=String(b?.action||"");if(a==="status")return await orderServiceStatus(b);if(a==="create")return await create(b);if(a==="track")return await track(b);if(a==="staff_list")return await listStaff(req,b);if(["send_to_pos","cancel","collect"].includes(a))return await staffAction(req,b);return res({ok:false,error:"Unknown action"},400)}
- catch(e){const m=e instanceof Error?e.message:"Unexpected error";console.error("cafe-web-orders",m);return res({ok:false,error:m.slice(0,220)},/جلسة الموظف|دخول الموظف|هوية الموظف|عضوية نشطة|صلاحية لهذا الفرع/.test(m)?403:500)}
+ catch(e){
+  const m=e instanceof Error?e.message:"Unexpected error";
+  console.error("cafe-web-orders",m);
+  if(/جلسة الموظف|دخول الموظف|هوية الموظف|عضوية نشطة|صلاحية لهذا الفرع/.test(m))return res({ok:false,error:m.slice(0,220)},403);
+  if(/Online order activation|not enabled by the owner|tax treatment has not been confirmed|selected delivery zone is unavailable/.test(m))return res({ok:false,error:"الطلبات أو التوصيل غير مفعّل بعد أو أن إعدادات المنطقة والرسوم لم تُعتمد."},423);
+  if(/Invalid|Unsupported|must contain|between 1 and 40|limit reached|already used|cannot contain|are required|currently support/.test(m))return res({ok:false,error:"بيانات الطلب غير صالحة أو تجاوزت حدود الاستخدام. راجع البيانات وحاول مرة أخرى."},400);
+  return res({ok:false,error:"حدث خطأ داخلي أثناء معالجة الطلب. لم يتم تأكيد تسجيله."},500);
+ }
 });
