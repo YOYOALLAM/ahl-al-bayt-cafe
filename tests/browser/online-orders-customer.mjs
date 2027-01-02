@@ -106,9 +106,10 @@ try {
   await page.locator('#customerOpenBtn').click();
   await page.waitForFunction(() => {
     const option = document.querySelector('#c4Type option[value="delivery"]');
-    return option && !option.disabled && document.querySelector('#c4DeliveryZone');
+    return Boolean(option && !option.disabled);
   }, null, { timeout: 12000 });
   await page.locator('#c4Type').selectOption('delivery');
+  await page.waitForSelector('#c4DeliveryZone', { timeout: 12000 });
   await page.locator('[data-c4custom]').first().click();
   await page.locator('[data-c4add]').click();
   await page.locator('#c4DeliveryZone').selectOption('ZONE-TEST-1');
