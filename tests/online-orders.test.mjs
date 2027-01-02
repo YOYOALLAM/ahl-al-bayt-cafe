@@ -46,6 +46,14 @@ test("rejects unsupported branches, invalid cart quantities and incomplete deliv
   assert.throws(() => buildOnlineOrderPayload({ ...base, orderType: "delivery", deliveryZoneId: "DZ-1", deliveryAddress: "شارع طويل للاختبار", deliveryLatitude: 30, cart: [{ menuItemId: "tea", qty: 1 }] }), /إحداثيي/);
 });
 
+test("normalizes the Shorouk branch alias to the canonical database code", () => {
+  const payload = buildOnlineOrderPayload({
+    branch: "EL_SHOUROUK_2", customerName: "Test", phone: "01012345678",
+    cart: [{ menuItemId: "tea", qty: 1 }], idempotencyKey: UUID,
+  });
+  assert.equal(payload.branch_code, "EL_SHOROUK_2");
+});
+
 test("builds delivery orders with zone and address but never accepts a client delivery fee", () => {
   const payload = buildOnlineOrderPayload({
     branch: "EL_SHOUROUK_2", customerName: "عميل اختبار", phone: "01012345678",
@@ -56,7 +64,7 @@ test("builds delivery orders with zone and address but never accepts a client de
     paymentMethod: "cash", idempotencyKey: UUID,
   });
   assert.equal(payload.order_type, "delivery");
-  assert.equal(payload.branch_code, "EL_SHOUROUK_2");
+  assert.equal(payload.branch_code, "EL_SHOROUK_2");
   assert.equal(payload.delivery_zone_id, "DZ-TEST-1");
   assert.equal(payload.delivery_address, "شارع الاختبار، عمارة 10، الشروق 2");
   assert.equal(payload.delivery_fee, undefined, "the server must derive delivery fees from the active zone");
