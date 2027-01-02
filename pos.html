@@ -4017,7 +4017,7 @@ if($('cloudPushOnly'))$('cloudPushOnly').onclick=()=>cloudSyncNow('push').catch(
  const priorRenderAll=window.renderAll;
  if(typeof priorRenderAll==='function')window.renderAll=function(){const out=priorRenderAll.apply(this,arguments);renderStockProductsV12();renderUserEmployeeLink();return out;};
  // Recipe UI is intentionally hidden in this build; no recipe-based stock calculation is used.
- window.requiredIngredients=()=>[];
+ window.requiredIngredients=requiredIngredients;
  document.querySelectorAll('[data-page="recipes"]').forEach(el=>el.remove());
  const recipePage=$('recipes');if(recipePage){recipePage.classList.remove('active');recipePage.style.display='none';recipePage.setAttribute('aria-hidden','true');}
  renderStockProductsV12();renderUserEmployeeLink();
