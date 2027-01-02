@@ -1489,9 +1489,16 @@ function addPurchase(){
   else {stock.costPerUnit=0;stock.costStatus='مراجعة مطلوبة — تكلفة الرصيد السابق غير معروفة';costStatus=stock.costStatus;}
  }
  const payment=$('purchasePayment').value,activeShift=activeShiftForCurrent();
- const pur={id:'PUR-'+Date.now(),date:stamp,branch:selectedBranch,supplierId:supplier.id,supplierName:supplier.name,item:product.name,productId,ingredientId:stock.id,qty,unit:'وحدة',unitCost:cost,total:Number((qty*cost).toFixed(2)),payment,paymentStatus:payment==='آجل'?'unpaid':'paid',shiftId:payment==='نقدي'?(activeShift?.id||null):null,reference:ref,previousQty:oldQty,previousUnitCost:oldCost,appliedUnitCost:Number(stock.costPerUnit)||0};
+ const purchaseTotal=Number((qty*cost).toFixed(2));
+ if(payment==='نقدي'&&!activeShift)return toast('افتح وردية نقدية في الفرع قبل تسجيل مشتريات نقدية.');
+ if(payment==='نقدي'&&purchaseTotal<=0)return toast('المشتريات النقدية تحتاج تكلفة موجبة لتسجيل خروج الخزنة.');
+ const pur={id:'PUR-'+Date.now(),date:stamp,branch:selectedBranch,supplierId:supplier.id,supplierName:supplier.name,item:product.name,productId,ingredientId:stock.id,qty,unit:'وحدة',unitCost:cost,total:purchaseTotal,payment,paymentStatus:payment==='آجل'?'unpaid':'paid',shiftId:payment==='نقدي'?activeShift.id:null,reference:ref,previousQty:oldQty,previousUnitCost:oldCost,appliedUnitCost:Number(stock.costPerUnit)||0};
  state.purchases.push(pur);
  state.moves.push({id:'MV-PUR-'+Date.now(),date:stamp,branch:selectedBranch,ingredient:product.name,productId,type:'استلام مشروب',qty,unit:'وحدة',note:'المورد: '+supplier.name+' · تكلفة الوحدة '+money(cost)+(ref?' · '+ref:'')});
+ if(payment==='نقدي'){
+  state.cashMovements=Array.isArray(state.cashMovements)?state.cashMovements:[];
+  state.cashMovements.push({id:'CM-PUR-'+pur.id,branch:selectedBranch,shiftId:activeShift.id,direction:'out',amount:purchaseTotal,type:'supplier_purchase',date:stamp,note:'شراء من المورد '+supplier.name+' · '+(ref||pur.id)});
+ }
  if(!saveState()){state=normalizeState(JSON.parse(snap));renderAll();return;}
  $('purchaseItem').value='';$('purchaseQty').value='';$('purchaseUnitCost').value='';$('purchaseRef').value='';
  renderSuppliers();renderInventory();renderCosts();renderDashboard();renderShifts();window.ahlAuditEvent?.('استلام مشتريات','مخزون',product.name+' · '+qty+' وحدة · '+money(cost),selectedBranch);
@@ -4533,14 +4540,17 @@ renderFinance14();
    const p=purchase.payload||{},branch=purchase.branch_code,productId=String(p.productId||'');
    const stock=rows.find(r=>r.entity==='inventory'&&r.branch_code===branch&&r.payload?.productId===productId);
    const move=rows.find(r=>r.entity==='moves'&&r.branch_code===branch&&r.payload?.type==='استلام مشروب'&&r.payload?.productId===productId&&String(r.payload?.note||'').includes(String(p.supplierName||'')));
+   const cash=p.payment==='نقدي'?findRow(branch,'cashMovements','CM-PUR-'+String(p.id||purchase.record_key)):null;
    if(!stock||!move)throw new Error('فاتورة مشتريات '+purchase.record_key+' لا تحتوي على سجل مخزون وحركة استلام متطابقين.');
+   if(p.payment==='نقدي'&&!cash)throw new Error('المشتريات النقدية لا تحتوي على حركة خروج من درج الوردية.');
    if(!p.supplierId||!p.productId||!p.id)throw new Error('بيانات المورد أو المشروب في فاتورة المشتريات غير مكتملة.');
    const actionKey='purchase_receipt:'+String(p.id);
    await processOnce('استلام المشتريات '+p.id,()=>v15Rpc('cafe_commit_purchase_receipt',{
     p_org_id:orgId,p_branch_code:branch,p_action_key:actionKey,
     p_purchase:{record_key:purchase.record_key,expected_revision:Number(purchase._baseRevision)||0,payload:v15Plain(purchase.payload),deleted:false},
     p_stock:{record_key:stock.record_key,expected_revision:Number(stock._baseRevision)||0,payload:v15Plain(stock.payload),deleted:false},
-    p_movement:{record_key:move.record_key,expected_revision:Number(move._baseRevision)||0,payload:v15Plain(move.payload),deleted:false}
+    p_movement:{record_key:move.record_key,expected_revision:Number(move._baseRevision)||0,payload:v15Plain(move.payload),deleted:false},
+    p_cash_movement:cash?{record_key:cash.record_key,expected_revision:Number(cash._baseRevision)||0,payload:v15Plain(cash.payload),deleted:false}:null
    },context));
    mark(purchase);mark(stock);mark(move);
   }
