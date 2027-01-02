@@ -143,6 +143,23 @@ test("branch manager can read and route branch orders but cannot collect them", 
   assert.match(edgeSource, /\["owner","manager","cashier"\]/);
   assert.match(edgeSource, /m\.role!==\"owner\"/);
 });
+test("customer checkout requests branch-specific capabilities and submits delivery metadata", () => {
+  assert.match(websiteSource, /api\.status\(branchCode\)/);
+  assert.match(websiteSource, /orderType:type/);
+  assert.match(websiteSource, /deliveryZoneId:type==='delivery'/);
+  assert.match(websiteSource, /deliveryAddress:type==='delivery'/);
+  assert.doesNotMatch(websiteSource, /if\(type!=='pickup'\)/);
+});
+test("online delivery remains disabled by default until owner confirmation", () => {
+  assert.match(posSource, /taxSettingsConfirmed:false/);
+  assert.match(posSource, /webOrdersEnabled:false/);
+  assert.match(posSource, /deliveryEnabled:false/);
+  assert.match(posSource, /لا يمكن تفعيل طلبات الموقع قبل تأكيد مراجعة الخدمة والضريبة/);
+});
+test("edge function normalizes legacy Shorouk branch spelling before database access", () => {
+  assert.match(edgeSource, /requestedBranch==="EL_SHOUROUK_2"\?"EL_SHOROUK_2":requestedBranch/);
+  assert.match(edgeSource, /const branchCode=branch==="EL_SHOUROUK_2"\?"EL_SHOROUK_2":branch/);
+});
 test("the customer order confirmation has no demo-only language", () => {
   assert.doesNotMatch(websiteSource, /تأكيد الطلب التجريبي|سيظهر الطلب في الكاشير والمطبخ التجريبيين/);
   assert.match(websiteSource, /الإجمالي النهائي/);
