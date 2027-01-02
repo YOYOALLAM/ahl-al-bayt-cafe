@@ -1,4 +1,7 @@
 -- Phase 2: atomic manual finished-drink stock adjustments.
+alter table private.cafe_operations_commits drop constraint if exists cafe_operations_commits_branch_code_check;
+alter table private.cafe_operations_commits add constraint cafe_operations_commits_branch_code_check check (branch_code in ('KAFR_EL_ARAB','EL_SHOROUK_2'));
+
 CREATE OR REPLACE FUNCTION private.cafe_commit_stock_adjustment_internal(p_org_id uuid, p_branch_code text, p_action_key text, p_stock jsonb, p_movement jsonb)
  RETURNS jsonb
  LANGUAGE plpgsql
