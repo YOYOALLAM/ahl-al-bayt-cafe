@@ -101,6 +101,9 @@ try {
     window.__qaPreflight = {
       branch: branch(),
       cart: cart.map(row => ({ id: row.id, qty: row.qty })),
+      menu: (state.menu || []).map(row => ({ id: row.id, cat: row.cat, name: row.name })),
+      menuMatch: (state.menu || []).find(row => row.id === 'qa-drink') || null,
+      stockRows: (state.inventory || []).map(row => ({ id: row.id, productId: row.productId, branch: row.branch, qty: row.qty })),
       requirements: requiredIngredients(cart).map(row => ({
         product: row.product, qty: row.qty, stockId: row.ingredient?.id || '',
         stockBranch: row.ingredient?.branch || '', invalid: !!row.invalid,
