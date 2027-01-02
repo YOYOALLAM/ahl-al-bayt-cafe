@@ -4457,11 +4457,21 @@ renderFinance14();
  const v15BranchCode=name=>name==='الشروق 2'?'EL_SHOROUK_2':name==='كفر العرب'?'KAFR_EL_ARAB':'';
  const v15Key=(branch,entity,key)=>branch+'::'+entity+'::'+key;
  const v15Plain=value=>JSON.parse(JSON.stringify(value||{}));
+ const v15Canonical=value=>{
+  if(Array.isArray(value))return value.map(v15Canonical);
+  if(value&&typeof value==='object'){const out={};Object.keys(value).sort().forEach(k=>{if(!['updatedAt','cloudUpdatedAt'].includes(k))out[k]=v15Canonical(value[k])});return out;}
+  return value;
+ };
+ async function v15Hash(row){
+  const source=JSON.stringify({deleted:!!row.deleted,payload:row.deleted?{}:v15Canonical(row.payload||{})});
+  try{if(window.crypto?.subtle){const bytes=new TextEncoder().encode(source),digest=await window.crypto.subtle.digest('SHA-256',bytes);return Array.from(new Uint8Array(digest)).map(x=>x.toString(16).padStart(2,'0')).join('')}}catch(e){}
+  let a=2166136261,b=2246822519;for(let i=0;i<source.length;i++){const c=source.charCodeAt(i);a=Math.imul(a^c,16777619)>>>0;b=Math.imul(b^c,3266489917)>>>0}return a.toString(16).padStart(8,'0')+b.toString(16).padStart(8,'0');
+ }
  async function v15ApplyRows(rows,remote,newBaseline){
   for(const row of rows||[]){
    remote.set(cloudRowKey(row),row);
-   const hash=await hashSyncRowV71(row);
-   newBaseline[cloudRowKey(row)]=baselineRecordV71(row,row.revision,hash);
+   const hash=await v15Hash(row);
+   newBaseline[cloudRowKey(row)]={revision:Number(row.revision)||1,hash,deleted:!!row.deleted};
    cloudSetLocalRecord(row.entity,row.record_key,row.branch_code,row.payload,row.deleted);
   }
   return rows?.length||0;
