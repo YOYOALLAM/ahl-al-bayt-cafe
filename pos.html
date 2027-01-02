@@ -1362,7 +1362,7 @@ function addStock(){
  item.unit='وحدة';
  if(min!==null)item.min=min;
  item.updatedAt=stamp;
- state.moves.push({id:'MV_'+Date.now()+'_'+Math.random().toString(36).slice(2,6),date:stamp,branch:selectedBranch,ingredient:product.name,type:previous===0?'رصيد افتتاحي':'وارد',qty,unit:'وحدة',note:previous===0?'إضافة رصيد للمشروب':'إضافة كمية جديدة من شاشة المخزون'});
+ state.moves.push({id:'MV_'+Date.now()+'_'+Math.random().toString(36).slice(2,6),date:stamp,branch:selectedBranch,ingredient:product.name,productId,type:previous===0?'رصيد افتتاحي':'وارد',qty,unit:'وحدة',note:previous===0?'إضافة رصيد للمشروب':'إضافة كمية جديدة من شاشة المخزون'});
  if(!saveState()){state=normalizeState(JSON.parse(snapshot));renderAll();return;}
  $('stockQty').value='';
  window.ahlAuditEvent?.('إضافة مخزون مشروب','مخزون',product.name+' · +'+qty+' وحدة',selectedBranch);
@@ -1377,20 +1377,33 @@ function adjustStock(id,op){
  let raw=prompt(label);if(raw===null)return;let n=Number(raw);if(!Number.isFinite(n)||n<=0)return toast('الكمية غير صحيحة');if(op!=='in'&&n>Number(x.qty))return toast('الكمية أكبر من المخزون المتاح');
  let reason='';if(op==='waste'||op==='out'){reason=prompt(op==='waste'?'اكتب سبب الهالك (انتهاء صلاحية، تلف، خطأ تحضير...)':'اكتب سبب الصرف اليدوي:');if(reason===null)return;if(!reason.trim())return toast('يجب كتابة سبب الحركة');}
  const snap=JSON.stringify(state),stamp=now(),before=Number(x.qty)||0;x.qty=Number((before+(op==='in'?n:-n)).toFixed(3));x.updatedAt=stamp;
- state.moves.push({id:'mv'+Date.now(),date:stamp,branch:x.branch,ingredient:x.name,type:op==='in'?'وارد':op==='waste'?'هالك':'صرف يدوي',qty:n,unit:x.unit,note:reason.trim()});
+ state.moves.push({id:'mv'+Date.now(),date:stamp,branch:x.branch,ingredient:x.name,productId:x.productId,type:op==='in'?'وارد':op==='waste'?'هالك':'صرف يدوي',qty:n,unit:x.unit,note:reason.trim()});
  if(!saveState()){state=normalizeState(JSON.parse(snap));renderAll();return;}
  renderAll();window.ahlAuditEvent?.(op==='waste'?'تسجيل هالك':op==='in'?'استلام وارد':'صرف مخزون','مخزون',x.name+' · '+n+' '+x.unit+' · '+reason,x.branch);toast(op==='waste'?'تم تسجيل الهالك وخصمه من المخزون':'تم تحديث المخزون');
 }
 function transferStock(id){
- if(!authIsManager())return toast('تحويل المخزون متاح لمالك النظام فقط.');
- let x=state.inventory.find(x=>x.id===id);if(!x)return;let target=BRANCHES.find(b=>b!==x.branch),raw=prompt('الكمية المراد تحويلها إلى '+target+' ('+x.unit+')');if(raw===null)return;let n=Number(raw);if(!Number.isFinite(n)||n<=0||n>Number(x.qty))return toast('تحقق من الكمية المتاحة');
- let dest=state.inventory.find(z=>z.branch===target&&(x.productId?z.productId===x.productId:z.name.toLowerCase()===x.name.toLowerCase()));if(!dest){if(!confirm('المشروب غير مسجل في الفرع الآخر. هل تريد إنشاء رصيده هناك؟'))return;const targetCode=cloudBranchCode(target);dest={id:x.productId?'INV_'+targetCode+'_'+x.productId:'st'+Date.now(),productId:x.productId||'',name:x.name,qty:0,min:x.min,unit:'وحدة',branch:target,createdAt:now(),updatedAt:now()};state.inventory.push(dest)}if(dest.unit!==x.unit)return toast('وحدة الصنف مختلفة في الفرع المستلم');
- const snap=JSON.stringify(state),stamp=now(),sourceQty=Number(x.qty),destQty=Number(dest.qty)||0;const sourceCost=Number(x.costPerUnit)||0,destCost=Number(dest.costPerUnit)||0;
- // Move the source's current average cost with the quantity; destination uses weighted average when both bases are known.
- if(destQty<=0&&sourceCost>0){dest.costPerUnit=sourceCost;dest.costStatus='منقول مع المخزون';dest.costUpdatedAt=stamp}else if(sourceCost>0&&destCost>0&&destQty+n>0&&!String(dest.costStatus||'').startsWith('مراجعة مطلوبة')){dest.costPerUnit=Number(((destQty*destCost+n*sourceCost)/(destQty+n)).toFixed(4));dest.costStatus='متوسط مرجح';dest.costUpdatedAt=stamp}else if(n>0){dest.costPerUnit=0;dest.costStatus='مراجعة مطلوبة — تكلفة منقولة غير مؤكدة';dest.costUpdatedAt=stamp}
- x.qty=Number((sourceQty-n).toFixed(3));dest.qty=Number((destQty+n).toFixed(3));x.updatedAt=dest.updatedAt=stamp;
- state.moves.push({id:'mv'+Date.now(),date:stamp,branch:x.branch,ingredient:x.name,type:'تحويل صادر',qty:n,unit:x.unit,note:'إلى '+target},{id:'mv'+Date.now()+'b',date:stamp,branch:target,ingredient:x.name,type:'تحويل وارد',qty:n,unit:x.unit,note:'من '+x.branch});
- if(!saveState()){state=normalizeState(JSON.parse(snap));renderAll();return;}renderAll();window.ahlAuditEvent?.('تحويل مخزون','مخزون',x.name+' · '+n+' '+x.unit+' إلى '+target,x.branch);toast('تم تحويل المخزون');
+ if(!currentUser?.isSystemOwner||currentUser.role!=='owner')return toast('تحويل المخزون بين الفرعين متاح لمالك النظام فقط.');
+ const source=state.inventory.find(x=>x.id===id);if(!source)return;
+ if(!source.productId)return toast('هذا السجل لا يرتبط بمشروب من المنيو؛ لا يمكن تحويله آليًا.');
+ const target=BRANCHES.find(b=>b!==source.branch),raw=prompt('الكمية المراد تحويلها إلى '+target+' ('+source.unit+')');
+ if(raw===null)return;const qty=Number(raw);
+ if(!Number.isFinite(qty)||qty<=0||qty>Number(source.qty))return toast('تحقق من الكمية المتاحة.');
+ const dest=state.inventory.find(x=>x.branch===target&&x.productId===source.productId);
+ if(!dest)return toast('سجل المشروب غير موجود في الفرع المستلم. أضف سجل المشروب هناك أولًا ثم أعد التحويل.');
+ if(dest.unit!==source.unit)return toast('وحدة الصنف مختلفة في الفرع المستلم.');
+ const snap=JSON.stringify(state),stamp=now(),transferId='TRF'+Date.now().toString(36)+Math.random().toString(36).slice(2,7);
+ const sourceQty=Number(source.qty)||0,destQty=Number(dest.qty)||0,sourceCost=Number(source.costPerUnit)||0,destCost=Number(dest.costPerUnit)||0;
+ if(destQty<=0&&sourceCost>0){dest.costPerUnit=sourceCost;dest.costStatus='منقول مع المخزون';dest.costUpdatedAt=stamp}
+ else if(sourceCost>0&&destCost>0&&destQty+qty>0&&!String(dest.costStatus||'').startsWith('مراجعة مطلوبة')){dest.costPerUnit=Number(((destQty*destCost+qty*sourceCost)/(destQty+qty)).toFixed(4));dest.costStatus='متوسط مرجح';dest.costUpdatedAt=stamp}
+ else{dest.costPerUnit=0;dest.costStatus='مراجعة مطلوبة — تكلفة منقولة غير مؤكدة';dest.costUpdatedAt=stamp}
+ source.qty=Number((sourceQty-qty).toFixed(3));dest.qty=Number((destQty+qty).toFixed(3));source.updatedAt=dest.updatedAt=stamp;
+ state.moves.push(
+  {id:'TRF-'+transferId+'-OUT',transferId,transferDirection:'out',date:stamp,branch:source.branch,ingredient:source.name,productId:source.productId,type:'تحويل صادر',qty,unit:source.unit,note:'تحويل مخزون إلى '+target},
+  {id:'TRF-'+transferId+'-IN',transferId,transferDirection:'in',date:stamp,branch:target,ingredient:source.name,productId:source.productId,type:'تحويل وارد',qty,unit:source.unit,note:'تحويل مخزون من '+source.branch}
+ );
+ if(!saveState()){state=normalizeState(JSON.parse(snap));renderAll();return}
+ renderAll();window.ahlAuditEvent?.('تحويل مخزون','مخزون',source.name+' · '+qty+' '+source.unit+' إلى '+target,source.branch);
+ toast('تم تسجيل التحويل محليًا؛ سيُعتمد في السحابة كعملية واحدة عند المزامنة.');
 }
 $('recipeIngredient').addEventListener('change',()=>{let ingredient=state.inventory.find(x=>x.id===$('recipeIngredient').value);if(ingredient&&[...$('recipeUnit').options].some(o=>o.value===ingredient.unit))$('recipeUnit').value=ingredient.unit});
 function renderRecipeSelects(){$('recipeProduct').innerHTML=state.menu.map(x=>`<option value="${esc(x.id)}">${esc(x.name)}</option>`).join('');$('recipeIngredient').innerHTML=state.inventory.filter(x=>x.branch===branch()).map(x=>`<option value="${esc(x.id)}">${esc(x.name)} · ${x.qty} ${esc(x.unit)}</option>`).join('')||'<option value="">أضف مكونات للمخزون أولاً</option>'}
@@ -1442,7 +1455,7 @@ function addEmployee(){let name=$('empName').value.trim(),role=$('empRole').valu
 function renderEmployees(){if(!$('employeeRows'))return;let q=$('employeeSearch').value.trim().toLowerCase(),filter=$('employeeStatus').value,arr=state.employees.filter(x=>(currentUser?.role!=='manager'||x.branch===currentUser.branch)&&(filter==='all'||x.active!==false)&&(!q||x.name.toLowerCase().includes(q)||x.role.toLowerCase().includes(q)||String(x.phone||'').includes(q)));$('employeeCount').textContent=state.employees.filter(x=>x.active!==false&&(currentUser?.role!=='manager'||x.branch===currentUser.branch)).length+' موظف نشط';$('employeeRows').innerHTML=arr.map(x=>`<tr><td><b>${esc(x.name)}</b></td><td>${esc(x.role)}</td><td>${esc(x.branch||'غير محدد')}</td><td>${x.cloudAuthUserId?`<span class="pill green" title="${esc(x.cloudAuthUserId)}">مرتبط · ${esc(String(x.cloudAuthUserId).slice(0,8))}…</span>`:'<span class="pill">غير مربوط</span>'}</td><td>${esc(x.phone||'—')}</td><td>${money(x.salary||0)}</td><td>${x.active===false?'<span class="pill red">غير نشط</span>':'<span class="pill green">نشط</span>'}</td><td><button class="btn tiny ${x.active===false?'green':'outline'}" data-emp-toggle="${esc(x.id)}">${x.active===false?'تفعيل':'إيقاف'}</button></td></tr>`).join('')||'<tr><td colspan="8" class="empty">لا يوجد موظفون مطابقون. أضف أول موظف من النموذج أعلاه.</td></tr>';document.querySelectorAll('[data-emp-toggle]').forEach(b=>b.addEventListener('click',()=>{let e=state.employees.find(x=>x.id===b.dataset.empToggle);if(!e)return;if(!authCanManageBranch(e.branch))return toast('لا تملك صلاحية إدارة موظف في فرع آخر');if(e.active!==false&&state.shifts.some(x=>x.employeeId===e.id&&!x.closedAt))return toast('لا يمكن إيقاف موظف لديه وردية مفتوحة');e.active=e.active===false;saveState();renderEmployees();renderShifts();toast(e.active?'تم تفعيل الموظف':'تم إيقاف الموظف')}))}
 $('addEmployee').addEventListener('click',addEmployee);$('employeeSearch').addEventListener('input',renderEmployees);$('employeeStatus').addEventListener('change',renderEmployees);
 function renderShiftEmployeeOptions(){let current=$('shiftEmployee')?.value||'',active=state.employees.filter(x=>x.active!==false&&(currentUser?.role==='manager'?x.branch===currentUser.branch:(!x.branch||x.branch==='الفرعان'||x.branch===branch())));$('shiftEmployee').innerHTML=active.map(x=>`<option value="${esc(x.id)}">${esc(x.name)} · ${esc(x.role)}</option>`).join('')||'<option value="">أضف موظفًا نشطًا أولاً</option>';if(active.some(x=>x.id===current))$('shiftEmployee').value=current}
-function shiftExpected(sh){let cash=shiftCashCaptured(sh);let expenses=state.expenses.filter(x=>x.shiftId===sh.id&&x.payment==='نقدي').reduce((s,x)=>s+Number(x.amount||0),0);let purchases=state.purchases.filter(x=>x.shiftId===sh.id&&x.payment==='نقدي').reduce((s,x)=>s+Number(x.total||0),0);let moves=(state.cashMovements||[]).filter(x=>x.shiftId===sh.id).reduce((s,x)=>s+(x.direction==='in'?1:-1)*Number(x.amount||0),0);return Number(sh.openingCash||0)+cash-expenses-purchases+moves}
+function shiftExpected(sh){let cash=shiftCashCaptured(sh);let expenses=state.expenses.filter(x=>x.shiftId===sh.id&&x.payment==='نقدي').reduce((s,x)=>s+Number(x.amount||0),0);const purchaseOutflows=new Set((state.cashMovements||[]).filter(x=>x.shiftId===sh.id&&x.type==='supplier_purchase').map(x=>String(x.id||'')));let purchases=state.purchases.filter(x=>x.shiftId===sh.id&&x.payment==='نقدي'&&!purchaseOutflows.has('CM-PUR-'+String(x.id))).reduce((s,x)=>s+Number(x.total||0),0);let moves=(state.cashMovements||[]).filter(x=>x.shiftId===sh.id).reduce((s,x)=>s+(x.direction==='in'?1:-1)*Number(x.amount||0),0);return Number(sh.openingCash||0)+cash-expenses-purchases+moves}
 function openShift(){return window.openShiftV67?.()}
 function closeShift(){return window.closeShiftV67?.()}
 function renderShifts(){if(!$('shiftRows'))return;renderShiftEmployeeOptions();let active=activeShiftForCurrent();$('shiftBranchLabel').textContent=branch();$('activeShiftInfo').innerHTML=active?`<div class="shift-current"><b>● وردية مفتوحة الآن</b><br>الموظف: ${esc(active.employeeName)}<br>بدأت: ${dateTime(active.openedAt)}<br>رصيد البداية: ${money(active.openingCash)}<br>الرصيد المتوقع حاليًا: <b>${money(shiftExpected(active))}</b></div>`:'<div class="notice" style="margin:0">لا توجد وردية مفتوحة في هذا الفرع حاليًا.</div>';$('shiftReconcile').innerHTML=active?`<div class="new-kpi"><span>مبيعات نقدية خلال الوردية</span><b>${money(shiftCashCaptured(active))}</b></div><div class="new-kpi"><span>مصروفات نقدية مرتبطة</span><b>${money(state.expenses.filter(x=>x.shiftId===active.id&&x.payment==='نقدي').reduce((s,x)=>s+x.amount,0))}</b></div><div class="new-kpi"><span>النقدية المتوقعة</span><b>${money(shiftExpected(active))}</b></div>`:'<div class="empty">افتح وردية لعرض مطابقة الخزينة.</div>';let f=$('shiftHistoryFilter').value,arr=state.shifts.filter(x=>f==='all'||(f==='current'?x.branch===branch():x.branch===f)).slice().reverse();$('shiftRows').innerHTML=arr.map(x=>`<tr><td>${esc(x.branch)}</td><td>${esc(x.employeeName)}</td><td>${dateTime(x.openedAt)}</td><td>${x.closedAt?dateTime(x.closedAt):'—'}</td><td>${money(x.openingCash)}</td><td>${x.closedAt?money(x.expectedCash):money(shiftExpected(x))}</td><td>${x.closedAt?money(x.closingCash):'—'}</td><td>${x.closedAt?money(x.difference):'—'}</td><td>${x.closedAt?'<span class="pill green">مغلقة</span>':'<span class="pill blue">مفتوحة</span>'}</td></tr>`).join('')||'<tr><td colspan="9" class="empty">لا توجد ورديات مسجلة.</td></tr>'}
@@ -1452,8 +1465,9 @@ function addExpense(){let cat=$('expenseCategory').value,amount=Number($('expens
 function renderExpenses(){if(!$('expenseRows'))return;let f=$('expenseFilter').value,p=$('expensePeriod').value;if(currentUser?.role==='manager')f=currentUser.branch;let arr=state.expenses.filter(x=>(currentUser?.role==='manager'?x.branch===currentUser.branch:(f==='all'||(f==='current'?x.branch===branch():x.branch===f)))&&expenseMatchesPeriod(x,p)).slice().sort((a,b)=>new Date(b.date)-new Date(a.date));let today=state.expenses.filter(x=>x.branch===branch()&&x.type!=='invoice_refund'&&expenseMatchesPeriod(x,'today')).reduce((s,x)=>s+x.amount,0),month=state.expenses.filter(x=>x.branch===branch()&&x.type!=='invoice_refund'&&expenseMatchesPeriod(x,'month')).reduce((s,x)=>s+x.amount,0),operating=arr.filter(x=>x.type!=='invoice_refund'),refunds=arr.filter(x=>x.type==='invoice_refund').reduce((s,x)=>s+x.amount,0),cash=operating.filter(x=>x.payment==='نقدي').reduce((s,x)=>s+x.amount,0);$('expenseStats').innerHTML=statCard('مصروفات التشغيل اليوم',money(today),'↘','الفرع الحالي')+statCard('مصروفات التشغيل الشهر',money(month),'🧾','الفرع الحالي')+statCard('عدد مصروفات التشغيل',operating.length,'📄','حسب الفلتر المختار')+statCard('مرتجعات الفواتير',money(refunds),'↩','تدفقات رد الأموال')+statCard('مصروفات تشغيل نقدية',money(cash),'💵','حسب الفلتر المختار');$('expenseRows').innerHTML=arr.map(x=>`<tr><td>${dateTime(x.date)}</td><td>${esc(x.branch)}</td><td>${esc(x.category)}</td><td>${esc(x.note||'—')}</td><td>${esc(x.payment)}</td><td><b>${money(x.amount)}</b></td><td>${x.type==='invoice_refund'?'<span class="pill">مرتبط بفاتورة</span>':`<button class="btn tiny danger" data-expense-del="${esc(x.id)}">حذف</button>`}</td></tr>`).join('')||'<tr><td colspan="7" class="empty">لا توجد مصروفات في الفترة المحددة.</td></tr>';document.querySelectorAll('[data-expense-del]').forEach(b=>b.addEventListener('click',()=>{let x=state.expenses.find(z=>z.id===b.dataset.expenseDel);if(!x)return;if(!authCanManageBranch(x.branch))return toast('لا تملك صلاحية تعديل مصروفات هذا الفرع');if(x.type==='invoice_refund')return toast('لا يمكن حذف استرداد مرتبط بفاتورة؛ صحّح الفاتورة من سجلها بعد المراجعة.');if(x.type==='maintenance_expense')return toast('لا يمكن حذف دفعة صيانة من المصروفات؛ راجع سجل الصيانة المرتبط بها.');if(!confirm('حذف هذا المصروف؟ سيُسجل الفرق في الرصيد المتوقع للوردية إن كان مرتبطًا بها.'))return;state.expenses=state.expenses.filter(z=>z.id!==x.id);saveState();renderExpenses();renderShifts();renderDashboard();toast('تم حذف المصروف')}))}
 $('addExpense').addEventListener('click',addExpense);$('expenseFilter').addEventListener('change',renderExpenses);$('expensePeriod').addEventListener('change',renderExpenses);$('expenseDate').value=dateKey(new Date());
 function renderSupplierSelect(){let old=$('purchaseSupplier').value;$('purchaseSupplier').innerHTML=state.suppliers.map(x=>`<option value="${esc(x.id)}">${esc(x.name)}</option>`).join('')||'<option value="">أضف موردًا أولاً</option>';if(state.suppliers.some(x=>x.id===old))$('purchaseSupplier').value=old;let productSelect=$('purchaseItem');if(productSelect){let previous=productSelect.value,products=(state.menu||[]).filter(p=>p&&p.id&&p.cat!=='إضافات');productSelect.innerHTML='<option value="">اختر مشروبًا من المنيو</option>'+products.map(p=>`<option value="${esc(p.id)}">${esc(p.name)}</option>`).join('');if(products.some(p=>p.id===previous))productSelect.value=previous}}
-function addSupplier(){let name=$('supplierName').value.trim();if(!name)return toast('اكتب اسم المورد');if(state.suppliers.some(x=>x.name.toLowerCase()===name.toLowerCase()))return toast('هذا المورد مسجل بالفعل');state.suppliers.push({id:'SUP-'+Date.now(),name,phone:$('supplierPhone').value.trim(),type:$('supplierType').value.trim(),note:$('supplierNote').value.trim(),createdAt:new Date().toISOString()});saveState();$('supplierName').value='';$('supplierPhone').value='';$('supplierType').value='';$('supplierNote').value='';renderSuppliers();toast('تمت إضافة المورد')}
+function addSupplier(){if(!isOwner())return toast('إدارة دليل الموردين متاحة لمالك النظام فقط.');let name=$('supplierName').value.trim();if(!name)return toast('اكتب اسم المورد');if(state.suppliers.some(x=>x.name.toLowerCase()===name.toLowerCase()))return toast('هذا المورد مسجل بالفعل');state.suppliers.push({id:'SUP-'+Date.now(),name,phone:$('supplierPhone').value.trim(),type:$('supplierType').value.trim(),note:$('supplierNote').value.trim(),createdAt:new Date().toISOString()});saveState();$('supplierName').value='';$('supplierPhone').value='';$('supplierType').value='';$('supplierNote').value='';renderSuppliers();toast('تمت إضافة المورد')}
 function addPurchase(){
+ if(!isOwner())return toast('تسجيل مشتريات الموردين متاح لمالك النظام فقط حفاظًا على سرية التكلفة.');
  let supplier=state.suppliers.find(x=>x.id===$('purchaseSupplier').value),productId=String($('purchaseItem').value||''),product=state.menu.find(x=>x.id===productId&&x.cat!=='إضافات'),qty=Number($('purchaseQty').value),cost=Number($('purchaseUnitCost').value||0),ref=$('purchaseRef').value.trim();
  if(!supplier)return toast('أضف موردًا واختره أولاً');
  if(!product)return toast('اختر مشروبًا نهائيًا من المنيو؛ الإضافات لا تدخل في مخزون المشروبات.');
@@ -1476,9 +1490,16 @@ function addPurchase(){
   else {stock.costPerUnit=0;stock.costStatus='مراجعة مطلوبة — تكلفة الرصيد السابق غير معروفة';costStatus=stock.costStatus;}
  }
  const payment=$('purchasePayment').value,activeShift=activeShiftForCurrent();
- const pur={id:'PUR-'+Date.now(),date:stamp,branch:selectedBranch,supplierId:supplier.id,supplierName:supplier.name,item:product.name,productId,ingredientId:stock.id,qty,unit:'وحدة',unitCost:cost,total:Number((qty*cost).toFixed(2)),payment,shiftId:payment==='نقدي'?(activeShift?.id||null):null,reference:ref,previousQty:oldQty,previousUnitCost:oldCost,appliedUnitCost:Number(stock.costPerUnit)||0};
+ const purchaseTotal=Number((qty*cost).toFixed(2));
+ if(payment==='نقدي'&&!activeShift)return toast('افتح وردية نقدية في الفرع قبل تسجيل مشتريات نقدية.');
+ if(payment==='نقدي'&&purchaseTotal<=0)return toast('المشتريات النقدية تحتاج تكلفة موجبة لتسجيل خروج الخزنة.');
+ const pur={id:'PUR-'+Date.now(),date:stamp,branch:selectedBranch,supplierId:supplier.id,supplierName:supplier.name,item:product.name,productId,ingredientId:stock.id,qty,unit:'وحدة',unitCost:cost,total:purchaseTotal,payment,paymentStatus:payment==='آجل'?'unpaid':'paid',shiftId:payment==='نقدي'?activeShift.id:null,reference:ref,previousQty:oldQty,previousUnitCost:oldCost,appliedUnitCost:Number(stock.costPerUnit)||0};
  state.purchases.push(pur);
  state.moves.push({id:'MV-PUR-'+Date.now(),date:stamp,branch:selectedBranch,ingredient:product.name,productId,type:'استلام مشروب',qty,unit:'وحدة',note:'المورد: '+supplier.name+' · تكلفة الوحدة '+money(cost)+(ref?' · '+ref:'')});
+ if(payment==='نقدي'){
+  state.cashMovements=Array.isArray(state.cashMovements)?state.cashMovements:[];
+  state.cashMovements.push({id:'CM-PUR-'+pur.id,branch:selectedBranch,shiftId:activeShift.id,direction:'out',amount:purchaseTotal,type:'supplier_purchase',date:stamp,note:'شراء من المورد '+supplier.name+' · '+(ref||pur.id)});
+ }
  if(!saveState()){state=normalizeState(JSON.parse(snap));renderAll();return;}
  $('purchaseItem').value='';$('purchaseQty').value='';$('purchaseUnitCost').value='';$('purchaseRef').value='';
  renderSuppliers();renderInventory();renderCosts();renderDashboard();renderShifts();window.ahlAuditEvent?.('استلام مشتريات','مخزون',product.name+' · '+qty+' وحدة · '+money(cost),selectedBranch);
@@ -2586,7 +2607,7 @@ function supplierPaid69(id){return state.supplierPayments.filter(x=>x.supplierId
 function supplierPurchaseTotal69(id){return state.purchases.filter(x=>x.supplierId===id).reduce((n,x)=>n+Number(x.total||0),0)}
 function renderSupplierPayOptions69(){const el=$69('supplierPayPurchase');if(!el)return;const old=el.value;const arr=state.purchases.filter(p=>p.branch===branch()&&purchaseOutstanding69(p)>0.004).slice().sort((a,b)=>new Date(a.date)-new Date(b.date));el.innerHTML='<option value="">اختر فاتورة آجلة مستحقة</option>'+arr.map(p=>`<option value="${safe69(p.id)}">${safe69(p.supplierName)} · ${safe69(p.item||'توريد')} · ${safe69(p.reference||p.id)} · متبقي ${money69(purchaseOutstanding69(p))}</option>`).join('');if(arr.some(p=>p.id===old))el.value=old;}
 function renderSupplierBalances69(){const stats=$69('supplierAccountStats'),rows=$69('supplierBalanceRows');if(!stats||!rows)return;const allDue=state.purchases.reduce((n,p)=>n+purchaseOutstanding69(p),0),dueHere=state.purchases.filter(p=>p.branch===branch()).reduce((n,p)=>n+purchaseOutstanding69(p),0),paidHere=state.supplierPayments.filter(p=>p.branch===branch()).reduce((n,p)=>n+Number(p.amount||0),0);stats.innerHTML=statCard('مستحقات الفرع الحالي',money69(dueHere),'⏳','فواتير آجلة غير مسددة')+statCard('دفعات الموردين بالفرع',money69(paidHere),'💳','دفعات مسجلة')+statCard('مستحقات كل الفروع',money69(allDue),'🏦','حسب السجلات المحلية/المتزامنة');rows.innerHTML=state.suppliers.map(v=>{const pur=state.purchases.filter(p=>p.supplierId===v.id),total=pur.reduce((n,p)=>n+Number(p.total||0),0),paid=state.supplierPayments.filter(p=>p.supplierId===v.id).reduce((n,p)=>n+Number(p.amount||0),0),due=pur.reduce((n,p)=>n+purchaseOutstanding69(p),0);return `<tr><td><b>${safe69(v.name)}</b></td><td>${money69(total)}</td><td>${money69(paid)}</td><td><b>${money69(due)}</b></td></tr>`}).join('')||'<tr><td colspan="4" class="empty">لا يوجد موردون مسجلون.</td></tr>';const payRows=$69('supplierPaymentRows');if(payRows)payRows.innerHTML=state.supplierPayments.slice().sort((a,b)=>new Date(b.date)-new Date(a.date)).slice(0,50).map(p=>`<tr><td>${dateTime(p.date)}</td><td>${safe69(p.branch)}</td><td>${safe69(p.supplierName)}</td><td>${safe69(state.purchases.find(x=>x.id===p.purchaseId)?.reference||p.purchaseId)}</td><td><b>${money69(p.amount)}</b></td><td>${safe69(p.method)}</td><td>${safe69(p.createdBy||'—')}</td></tr>`).join('')||'<tr><td colspan="7" class="empty">لا توجد دفعات مسجلة.</td></tr>';renderSupplierPayOptions69();}
-function saveSupplierPayment69(){if(!isMgr69())return toast('تسجيل دفعات الموردين متاح للإدارة فقط');const purchase=state.purchases.find(p=>p.id===$69('supplierPayPurchase').value),amount=Number($69('supplierPayAmount').value),method=$69('supplierPayMethod').value,reference=$69('supplierPayReference').value.trim();if(!purchase||purchase.branch!==branch())return toast('اختر فاتورة آجلة من الفرع الحالي');const due=purchaseOutstanding69(purchase);if(!Number.isFinite(amount)||amount<=0||amount>due+0.004)return toast('المبلغ يجب أن يكون أكبر من صفر ولا يتجاوز المتبقي '+money69(due));let sh=null;if(method==='نقدي'){sh=state.shifts.find(x=>x.branch===purchase.branch&&!x.closedAt);if(!sh)return toast('افتح وردية نقدية في الفرع قبل تسجيل السداد النقدي');}const snap=JSON.stringify(state),stamp=date69(),payment={id:'SUPPAY-'+Date.now()+'-'+Math.random().toString(36).slice(2,6),purchaseId:purchase.id,supplierId:purchase.supplierId,supplierName:purchase.supplierName,branch:purchase.branch,amount:round69(amount),method,reference,shiftId:method==='نقدي'?sh.id:null,date:stamp,createdBy:currentUser?.name||'الإدارة'};state.supplierPayments.push(payment);const remaining=round69(due-amount);purchase.paymentStatus=remaining<=0.004?'paid':'partial';purchase.lastPaymentAt=stamp;purchase.updatedAt=stamp;if(method==='نقدي'){state.cashMovements=Array.isArray(state.cashMovements)?state.cashMovements:[];state.cashMovements.push({id:'CM-SUP-'+payment.id,branch:purchase.branch,shiftId:sh.id,direction:'out',amount:payment.amount,type:'supplier_payment',date:stamp,note:'سداد مورد '+purchase.supplierName+' · '+(purchase.reference||purchase.id)});}if(!saveRollback69(snap))return;$69('supplierPayAmount').value='';$69('supplierPayReference').value='';renderSuppliers();renderSupplierBalances69();renderShifts();renderDashboard();renderAdvancedOpsAnalytics69();window.ahlAuditEvent?.('سداد مورد','مشتريات',purchase.supplierName+' · '+money69(amount)+' · '+method,purchase.branch);toast(remaining<=0.004?'تم سداد فاتورة المورد بالكامل':'تم تسجيل الدفعة الجزئية بنجاح');}
+function saveSupplierPayment69(){if(!isOwner())return toast('تسجيل دفعات الموردين متاح لمالك النظام فقط حفاظًا على سرية التكلفة.');const purchase=state.purchases.find(p=>p.id===$69('supplierPayPurchase').value),amount=Number($69('supplierPayAmount').value),method=$69('supplierPayMethod').value,reference=$69('supplierPayReference').value.trim();if(!purchase||purchase.branch!==branch())return toast('اختر فاتورة آجلة من الفرع الحالي');const due=purchaseOutstanding69(purchase);if(!Number.isFinite(amount)||amount<=0||amount>due+0.004)return toast('المبلغ يجب أن يكون أكبر من صفر ولا يتجاوز المتبقي '+money69(due));let sh=null;if(method==='نقدي'){sh=state.shifts.find(x=>x.branch===purchase.branch&&!x.closedAt);if(!sh)return toast('افتح وردية نقدية في الفرع قبل تسجيل السداد النقدي');}const snap=JSON.stringify(state),stamp=date69(),payment={id:'SUPPAY-'+Date.now()+'-'+Math.random().toString(36).slice(2,6),purchaseId:purchase.id,supplierId:purchase.supplierId,supplierName:purchase.supplierName,branch:purchase.branch,amount:round69(amount),method,reference,shiftId:method==='نقدي'?sh.id:null,date:stamp,createdBy:currentUser?.name||'الإدارة'};state.supplierPayments.push(payment);const remaining=round69(due-amount);purchase.paymentStatus=remaining<=0.004?'paid':'partial';purchase.lastPaymentAt=stamp;purchase.updatedAt=stamp;if(method==='نقدي'){state.cashMovements=Array.isArray(state.cashMovements)?state.cashMovements:[];state.cashMovements.push({id:'CM-SUP-'+payment.id,branch:purchase.branch,shiftId:sh.id,direction:'out',amount:payment.amount,type:'supplier_payment',date:stamp,note:'سداد مورد '+purchase.supplierName+' · '+(purchase.reference||purchase.id)});}if(!saveRollback69(snap))return;$69('supplierPayAmount').value='';$69('supplierPayReference').value='';renderSuppliers();renderSupplierBalances69();renderShifts();renderDashboard();renderAdvancedOpsAnalytics69();window.ahlAuditEvent?.('سداد مورد','مشتريات',purchase.supplierName+' · '+money69(amount)+' · '+method,purchase.branch);toast(remaining<=0.004?'تم سداد فاتورة المورد بالكامل':'تم تسجيل الدفعة الجزئية بنجاح');}
 $69('supplierPaySave')?.addEventListener('click',saveSupplierPayment69);
 $69('supplierPayPurchase')?.addEventListener('change',()=>{const p=state.purchases.find(x=>x.id===$69('supplierPayPurchase').value);if(p)$69('supplierPayAmount').value=purchaseOutstanding69(p).toFixed(2)});
 
@@ -2923,7 +2944,12 @@ cloudSyncNow=async function(mode='both',silent=false){
   const writableAfterFinancial=writable.filter(r=>!v11Financial.handledKeys.has(cloudRowKey(r)));
   const v11Atomic=await window.ahlV11CommitAtomicSales(writableAfterFinancial,remote,orgId,newBaseline);
   uploaded+=v11Atomic.uploaded;
-  const handledV11=new Set([...v11Financial.handledKeys,...v11Atomic.handledKeys]);
+  const v15Operations=await window.ahlV15CommitOperations(
+   writableAfterFinancial.filter(r=>!v11Atomic.handledKeys.has(cloudRowKey(r))),
+   remote,orgId,newBaseline
+  );
+  uploaded+=v15Operations.uploaded;
+  const handledV11=new Set([...v11Financial.handledKeys,...v11Atomic.handledKeys,...v15Operations.handledKeys]);
   const writablePending=writable.filter(r=>!handledV11.has(cloudRowKey(r)));
   for(let offset=0;offset<writablePending.length;offset+=8){
    const batch=writablePending.slice(offset,offset+8);
@@ -4433,12 +4459,164 @@ renderFinance14();
  window.ahlDeepAdvisorRefresh=refresh;
 })();
 </script>
+<script id="v15-phase2-atomic-stock-procurement">
+(()=>{'use strict';
+ const v15BranchName=code=>code==='EL_SHOROUK_2'?'الشروق 2':'كفر العرب';
+ const v15BranchCode=name=>name==='الشروق 2'?'EL_SHOROUK_2':name==='كفر العرب'?'KAFR_EL_ARAB':'';
+ const v15Key=(branch,entity,key)=>branch+'::'+entity+'::'+key;
+ const v15Plain=value=>JSON.parse(JSON.stringify(value||{}));
+ const v15Canonical=value=>{
+  if(Array.isArray(value))return value.map(v15Canonical);
+  if(value&&typeof value==='object'){const out={};Object.keys(value).sort().forEach(k=>{if(!['updatedAt','cloudUpdatedAt'].includes(k))out[k]=v15Canonical(value[k])});return out;}
+  return value;
+ };
+ async function v15Hash(row){
+  const source=JSON.stringify({deleted:!!row.deleted,payload:row.deleted?{}:v15Canonical(row.payload||{})});
+  try{if(window.crypto?.subtle){const bytes=new TextEncoder().encode(source),digest=await window.crypto.subtle.digest('SHA-256',bytes);return Array.from(new Uint8Array(digest)).map(x=>x.toString(16).padStart(2,'0')).join('')}}catch(e){}
+  let a=2166136261,b=2246822519;for(let i=0;i<source.length;i++){const c=source.charCodeAt(i);a=Math.imul(a^c,16777619)>>>0;b=Math.imul(b^c,3266489917)>>>0}return a.toString(16).padStart(8,'0')+b.toString(16).padStart(8,'0');
+ }
+ async function v15ApplyRows(rows,remote,newBaseline){
+  for(const row of rows||[]){
+   remote.set(cloudRowKey(row),row);
+   const hash=await v15Hash(row);
+   newBaseline[cloudRowKey(row)]={revision:Number(row.revision)||1,hash,deleted:!!row.deleted};
+   cloudSetLocalRecord(row.entity,row.record_key,row.branch_code,row.payload,row.deleted);
+  }
+  return rows?.length||0;
+ }
+ async function v15Rpc(name,args,context){
+  const {data,error}=await cloudClient.rpc(name,args);
+  if(error)throw error;
+  const result=Array.isArray(data)?data[0]:data;
+  if(!result?.success||!Array.isArray(result.sync_rows))throw new Error('استجابة الاعتماد الذري غير مكتملة.');
+  const count=await v15ApplyRows(result.sync_rows,context.remote,context.newBaseline);
+  context.uploaded+=count;
+  return result;
+ }
+ async function v15CommitOperations(writable,remote,orgId,newBaseline){
+  const handledKeys=new Set(),context={remote,newBaseline,uploaded:0};
+  const rows=(writable||[]).filter(r=>!r.deleted);
+  const findRow=(branch,entity,key)=>rows.find(r=>r.branch_code===branch&&r.entity===entity&&String(r.record_key)===String(key));
+  const mark=row=>{if(row)handledKeys.add(cloudRowKey(row));};
+  const processOnce=async(kind,fn)=>{
+   try{await fn()}catch(e){throw new Error('تعذر اعتماد '+kind+' ذريًا؛ لم يتم السماح برفع سجلاته منفصلة. '+(e?.message||e));}
+  };
+
+  // Supplier directory records are global and must exist before a branch receipt can reference them.
+  for(const supplier of rows.filter(r=>r.entity==='suppliers'&&r.branch_code==='GLOBAL')){
+   const clean={org_id:orgId,branch_code:'GLOBAL',entity:'suppliers',record_key:supplier.record_key,payload:supplier.payload||{},deleted:Boolean(supplier.deleted),updated_by:cloudSession.user.id,updated_at:supplier.updated_at||new Date().toISOString()};
+   let result;
+   if(Number(supplier._baseRevision)===0)result=await cloudClient.from('cafe_sync_records').insert(clean).select('revision').maybeSingle();
+   else result=await cloudClient.from('cafe_sync_records').update(clean).eq('org_id',orgId).eq('branch_code','GLOBAL').eq('entity','suppliers').eq('record_key',supplier.record_key).eq('revision',Number(supplier._baseRevision)).select('revision').maybeSingle();
+   if(result.error)throw new Error('تعذر حفظ سجل المورد المركزي '+supplier.record_key+': '+result.error.message);
+   if(!result.data)throw new Error('تعارض في سجل المورد '+supplier.record_key+'؛ حدّث بيانات السحابة قبل إعادة المحاولة.');
+   const saved={org_id:orgId,branch_code:'GLOBAL',entity:'suppliers',record_key:supplier.record_key,payload:clean.payload,deleted:clean.deleted,revision:result.data.revision,updated_by:clean.updated_by,updated_at:clean.updated_at};
+   await v15ApplyRows([saved],remote,newBaseline);context.uploaded++;mark(supplier);
+  }
+
+  // Cross-branch transfers are owner-only and committed by the existing server-side transfer transaction.
+  const transferMoves=rows.filter(r=>r.entity==='moves'&&r.payload?.transferId&&['تحويل صادر','تحويل وارد'].includes(r.payload?.type));
+  const transferIds=[...new Set(transferMoves.map(r=>String(r.payload.transferId)))];
+  for(const transferId of transferIds){
+   const pair=transferMoves.filter(r=>String(r.payload.transferId)===transferId);
+   const out=pair.find(r=>r.payload?.transferDirection==='out'&&r.payload?.type==='تحويل صادر');
+   const incoming=pair.find(r=>r.payload?.transferDirection==='in'&&r.payload?.type==='تحويل وارد');
+   if(!out||!incoming||pair.length!==2)throw new Error('تحويل المخزون '+transferId+' غير مكتمل؛ لن يتم رفع أي جزء منه.');
+   const productId=String(out.payload.productId||''),qty=Number(out.payload.qty)||0;
+   if(!productId||incoming.payload.productId!==productId||Math.abs((Number(incoming.payload.qty)||0)-qty)>0.002)throw new Error('بيانات طرفي تحويل المخزون غير متطابقة.');
+   const source=out.branch_code,target=incoming.branch_code;
+   if(source===target||incoming.payload.transferId!==transferId)throw new Error('فرعا تحويل المخزون غير صحيحين.');
+   const sourceStock=rows.find(r=>r.entity==='inventory'&&r.branch_code===source&&r.payload?.productId===productId);
+   const targetStock=rows.find(r=>r.entity==='inventory'&&r.branch_code===target&&r.payload?.productId===productId);
+   if(!sourceStock||!targetStock)throw new Error('تحويل المخزون لا يحتوي على رصيدي الفرعين معًا.');
+   await processOnce('تحويل المخزون '+transferId,()=>v15Rpc('cafe_transfer_finished_drink',{
+    p_org_id:orgId,p_transfer_id:transferId,p_source_branch:source,p_target_branch:target,p_product_id:productId,p_quantity:qty
+   },context));
+   mark(sourceStock);mark(targetStock);mark(out);mark(incoming);
+  }
+
+  // Supplier receipts must commit purchase + finished-drink stock + movement together.
+  const purchases=rows.filter(r=>r.entity==='purchases'&&Number(r._baseRevision)===0);
+  for(const purchase of purchases){
+   const p=purchase.payload||{},branch=purchase.branch_code,productId=String(p.productId||'');
+   const stock=rows.find(r=>r.entity==='inventory'&&r.branch_code===branch&&r.payload?.productId===productId);
+   const move=rows.find(r=>r.entity==='moves'&&r.branch_code===branch&&r.payload?.type==='استلام مشروب'&&r.payload?.productId===productId&&String(r.payload?.note||'').includes(String(p.supplierName||'')));
+   const cash=p.payment==='نقدي'?findRow(branch,'cashMovements','CM-PUR-'+String(p.id||purchase.record_key)):null;
+   if(!stock||!move)throw new Error('فاتورة مشتريات '+purchase.record_key+' لا تحتوي على سجل مخزون وحركة استلام متطابقين.');
+   if(p.payment==='نقدي'&&!cash)throw new Error('المشتريات النقدية لا تحتوي على حركة خروج من درج الوردية.');
+   if(!p.supplierId||!p.productId||!p.id)throw new Error('بيانات المورد أو المشروب في فاتورة المشتريات غير مكتملة.');
+   const actionKey='purchase_receipt:'+String(p.id);
+   await processOnce('استلام المشتريات '+p.id,()=>v15Rpc('cafe_commit_purchase_receipt',{
+    p_org_id:orgId,p_branch_code:branch,p_action_key:actionKey,
+    p_purchase:{record_key:purchase.record_key,expected_revision:Number(purchase._baseRevision)||0,payload:v15Plain(purchase.payload),deleted:false},
+    p_stock:{record_key:stock.record_key,expected_revision:Number(stock._baseRevision)||0,payload:v15Plain(stock.payload),deleted:false},
+    p_movement:{record_key:move.record_key,expected_revision:Number(move._baseRevision)||0,payload:v15Plain(move.payload),deleted:false},
+    p_cash_movement:cash?{record_key:cash.record_key,expected_revision:Number(cash._baseRevision)||0,payload:v15Plain(cash.payload),deleted:false}:null
+   },context));
+   mark(purchase);mark(stock);mark(move);mark(cash);
+  }
+
+  // Manual stock changes are a single compare-and-swap transaction with their movement.
+  const stockMoves=rows.filter(r=>r.entity==='moves'&&['رصيد افتتاحي','وارد','هالك','صرف يدوي'].includes(r.payload?.type));
+  for(const move of stockMoves){
+   const m=move.payload||{},branch=move.branch_code,productId=String(m.productId||'');
+   if(!productId)throw new Error('حركة المخزون '+move.record_key+' لا تحتوي على معرف مشروب؛ لن ترفع منفصلة.');
+   const stock=rows.find(r=>r.entity==='inventory'&&r.branch_code===branch&&r.payload?.productId===productId);
+   if(!stock)throw new Error('حركة المخزون '+move.record_key+' لا ترتبط بتحديث رصيد المشروب؛ لن ترفع منفصلة.');
+   await processOnce('تعديل المخزون '+move.record_key,()=>v15Rpc('cafe_commit_stock_adjustment',{
+    p_org_id:orgId,p_branch_code:branch,p_action_key:'stock_adjustment:'+String(m.id||move.record_key),
+    p_stock:{record_key:stock.record_key,expected_revision:Number(stock._baseRevision)||0,payload:v15Plain(stock.payload),deleted:false},
+    p_movement:{record_key:move.record_key,expected_revision:Number(move._baseRevision)||0,payload:v15Plain(move.payload),deleted:false}
+   },context));
+   mark(stock);mark(move);
+  }
+
+  // Supplier payments atomically update the outstanding purchase, payment ledger and (cash only) drawer.
+  const payments=rows.filter(r=>r.entity==='supplierPayments'&&Number(r._baseRevision)===0);
+  for(const payment of payments){
+   const p=payment.payload||{},branch=payment.branch_code,purchase=findRow(branch,'purchases',p.purchaseId);
+   if(!purchase)throw new Error('دفعة المورد '+payment.record_key+' لا تحتوي على تحديث فاتورة الشراء المرتبطة.');
+   const cash=p.method==='نقدي'?findRow(branch,'cashMovements','CM-SUP-'+String(p.id||payment.record_key)):null;
+   if(p.method==='نقدي'&&!cash)throw new Error('السداد النقدي للمورد لا يحتوي على حركة خزنة مقابلة.');
+   if(p.method!=='نقدي'&&rows.some(r=>r.entity==='cashMovements'&&r.branch_code===branch&&r.record_key==='CM-SUP-'+String(p.id||payment.record_key)))throw new Error('لا يجوز للسداد غير النقدي تغيير درج النقدية.');
+   const purchaseRemote=remote.get(cloudRowKey(purchase));
+   const purchaseRevision=Number(purchaseRemote?.revision)||Number(purchase._baseRevision)||0;
+   await processOnce('سداد المورد '+payment.record_key,()=>v15Rpc('cafe_commit_supplier_payment',{
+    p_org_id:orgId,p_branch_code:branch,p_action_key:'supplier_payment:'+String(p.id||payment.record_key),
+    p_purchase:{record_key:purchase.record_key,expected_revision:purchaseRevision,payload:v15Plain(purchase.payload),deleted:false},
+    p_payment:{record_key:payment.record_key,expected_revision:Number(payment._baseRevision)||0,payload:v15Plain(payment.payload),deleted:false},
+    p_cash_movement:cash?{record_key:cash.record_key,expected_revision:Number(cash._baseRevision)||0,payload:v15Plain(cash.payload),deleted:false}:null
+   },context));
+   mark(purchase);mark(payment);mark(cash);
+  }
+  return {handledKeys,uploaded:context.uploaded};
+ }
+ window.ahlV15CommitOperations=v15CommitOperations;
+
+ // Queue cloud synchronization after successful local operations; local/offline mode remains supported.
+ const v15Wrap=(name)=>{
+  const original=window[name];
+  if(typeof original!=='function'||original.__v15Wrapped)return;
+  const wrapped=function(){const before=JSON.stringify({
+    inventory:state.inventory,purchases:state.purchases,suppliers:state.suppliers,moves:state.moves,cashMovements:state.cashMovements
+  });const result=original.apply(this,arguments);const afterState=JSON.stringify({
+    inventory:state.inventory,purchases:state.purchases,suppliers:state.suppliers,moves:state.moves,cashMovements:state.cashMovements
+  });if(before!==afterState&&cloudClient&&cloudSession)queueCloudSync();return result;};
+  wrapped.__v15Wrapped=true;window[name]=wrapped;
+ };
+ ['addStock','addPurchase','addSupplier','transferStock'].forEach(v15Wrap);
+ document.getElementById('supplierPaySave')?.addEventListener('click',()=>setTimeout(()=>{if(cloudClient&&cloudSession)queueCloudSync()},0));
+})();
+</script>
 <style id="ahl-pos-brand-system">
 :root{--bg:#0D2936;--bg2:#143846;--panel:#1C4050;--panel2:#234B5B;--panel3:#2B5969;--gold:#D0B36E;--gold2:#E5E5DC;--gold3:#9C7D3F;--text:#F4F4EF;--muted:#BBC9CB;--line:rgba(208,179,110,.25);--green:#64D5AE;--red:#F28C88;--blue:#77B8D0;--cyan:#8DCDD1;--shadow:0 20px 55px rgba(0,0,0,.32);--radius:20px;--goldGlow:0 0 24px rgba(208,179,110,.15)}
 body{background-color:var(--bg);color:var(--text)}
 .ahl-online-orders-kitchen-bridge,.panel,.ops-content{border-color:var(--line)}
 button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline-color:var(--gold)}
 </style>
+
+
+
 
 </body>
 </html>
