@@ -128,6 +128,7 @@ try {
     };
   });
 
+  console.log('DEBUG Phase2 atomic counts', outcome.counts, outcome.calls.map(c => ({ name: c.name, hasCash: !!c.args.p_cash_movement })));
   assert.deepEqual(outcome.calls.map(x => x.name), [
     'cafe_commit_stock_adjustment',
     'cafe_commit_purchase_receipt',
