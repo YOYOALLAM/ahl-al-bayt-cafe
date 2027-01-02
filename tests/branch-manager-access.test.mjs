@@ -55,7 +55,7 @@ test('only the owner can invite or administer branch manager memberships', () =>
 });
 
 test('branch managers are kept out of owner-only inventory transfers and global admin modules', () => {
-  assert.match(pos, /function transferStock\(id\)\{\s*if\(!authIsManager\(\)\)/);
+  assert.match(pos, /function transferStock\(id\)\{\s*if\(!currentUser\?\.isSystemOwner\|\|currentUser\.role!==\'owner\'\)/);
   assert.match(pos, /if\(!authCanManageBranch\(x\.branch\)\)return toast\('لا تملك صلاحية تعديل مخزون هذا الفرع/);
   assert.match(pos, /currentUser\?\.role==='manager'\?currentUser\.branch/);
   assert.match(pos, /ROLE_NAMES\.manager='مدير الفرع'/);
