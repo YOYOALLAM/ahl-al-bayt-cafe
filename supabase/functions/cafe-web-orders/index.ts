@@ -1,3 +1,4 @@
+import { canCourierViewOrder } from "./courier-access.mjs";
 const ORG="a11b0000-0000-4000-8000-000000000001";
 const BASE=(Deno.env.get("SUPABASE_URL")||"").replace(/\/$/,"");
 function key(n:string){const r=Deno.env.get(n)||"";try{const v=JSON.parse(r);if(typeof v?.default==="string")return v.default;const a=Object.values(v||{}).find(x=>typeof x==="string");return typeof a==="string"?a:""}catch{return r}}
@@ -14,10 +15,12 @@ function branchName(b:string){return b==="KAFR_EL_ARAB"?"كفر العرب":"ا�
 async function admin(path:string,init:RequestInit={}){const h=new Headers(init.headers||{});h.set("apikey",SECRET);if(init.body&&!h.has("Content-Type"))h.set("Content-Type","application/json");const r=await fetch(BASE+path,{...init,headers:h});const t=await r.text();let d:any=null;try{d=t?JSON.parse(t):null}catch{d={}}if(!r.ok){console.error("cafe web orders backend",r.status,t.slice(0,400));throw new Error("تعذر الاتصال بخادم الكافيه ("+r.status+").")}return d}
 async function identity(req:Request){const m=(req.headers.get("authorization")||"").match(/^Bearer\s+(.+)$/i);if(!m)throw new Error("يلزم تسجيل دخول الموظف.");const r=await fetch(BASE+"/auth/v1/user",{headers:{apikey:PUB,Authorization:"Bearer "+m[1]}});if(!r.ok)throw new Error("جلسة الموظف منتهية أو غير صالحة.");const u=await r.json();if(!u?.id)throw new Error("تعذر التحقق من هوية الموظف.");return {id:String(u.id),token:m[1]}}
 async function memberships(uid:string){const q=new URLSearchParams({select:"branch_code,role,active,employee_key,display_name",org_id:"eq."+ORG,user_id:"eq."+uid,active:"eq.true",limit:"20"});const a=await admin("/rest/v1/cafe_memberships?"+q);if(!Array.isArray(a)||!a.length)throw new Error("لا توجد عضوية نشطة لهذا الحساب في الكافيه.");return a}
-function memberFor(ms:any[],b:string){return ms.find(m=>m.active===true&&((m.role==="owner"&&m.branch_code==="*")||(["manager","cashier","kitchen"].includes(m.role)&&m.branch_code===b)))||null}
+function memberFor(ms:any[],b:string){return ms.find(m=>m.active===true&&((m.role==="owner"&&m.branch_code==="*")||(["manager","cashier","kitchen","delivery"].includes(m.role)&&m.branch_code===b)))||null}
 async function orderById(id:string){const q=new URLSearchParams({select:"*",id:"eq."+id,org_id:"eq."+ORG,limit:"1"});const a=await admin("/rest/v1/cafe_web_orders?"+q);return Array.isArray(a)?a[0]||null:null}
 async function changeOrder(o:any,patch:any,status:string,by:string){const q=new URLSearchParams({id:"eq."+o.id,org_id:"eq."+ORG,branch_code:"eq."+o.branch_code,status:"eq."+status});const ev=Array.isArray(o.events)?o.events.slice(-29):[];ev.push({status:patch.status||status,at:new Date().toISOString(),by});const a=await admin("/rest/v1/cafe_web_orders?"+q,{method:"PATCH",headers:{Prefer:"return=representation"},body:JSON.stringify({...patch,events:ev,updated_at:new Date().toISOString()})});if(!Array.isArray(a)||!a.length)throw new Error("تغيرت حالة الطلب بواسطة موظف آخر. حدّث القائمة أولًا.")}
-async function invoiceFor(o:any){const q=new URLSearchParams({select:"record_key,payload,updated_at",org_id:"eq."+ORG,branch_code:"eq."+o.branch_code,entity:"eq.invoices",deleted:"eq.false",order:"updated_at.desc",limit:"150"});const a=await admin("/rest/v1/cafe_sync_records?"+q);return Array.isArray(a)?a.find(x=>String(x.payload?.note||"").includes(o.order_no))||null:null}
+async function invoicesForBranch(branch:string){const q=new URLSearchParams({select:"record_key,payload,updated_at",org_id:"eq."+ORG,branch_code:"eq."+branch,entity:"eq.invoices",deleted:"eq.false",order:"updated_at.desc",limit:"150"});const a=await admin("/rest/v1/cafe_sync_records?"+q);return Array.isArray(a)?a:[]}
+function matchInvoiceForOrder(rows:any[],o:any){return rows.find(x=>String(x.payload?.note||"").includes(o.order_no))||null}
+async function invoiceFor(o:any){return matchInvoiceForOrder(await invoicesForBranch(o.branch_code),o)}
 
 async function readOwnerSettings(){
  const q=new URLSearchParams({select:"payload",org_id:"eq."+ORG,branch_code:"eq.GLOBAL",entity:"eq.settings",record_key:"eq.app-settings",deleted:"eq.false",limit:"1"});
@@ -112,9 +115,17 @@ async function track(b:any){
  return res({ok:true,order_no:o.order_no,branch_code:o.branch_code,branch_name:branchName(o.branch_code),order_type:o.order_type||"pickup",delivery_zone_id:o.delivery_zone_id||null,delivery_fee:Number(o.delivery_fee||0),items:o.items,subtotal:Number(o.subtotal),service_amount:Number(o.service_amount),tax_amount:Number(o.tax_amount),total:Number(o.total),status,status_label:label,created_at:o.created_at,events:o.events||[]})
 }
 async function listStaff(req:Request,b:any){
- const u=await identity(req),ms=await memberships(u.id),m=ms.find(x=>x.role==="owner")||ms.find(x=>["manager","cashier","kitchen"].includes(x.role));if(!m)return res({ok:false,error:"هذه الشاشة متاحة للمالك والكاشير والمطبخ فقط."},403);
- const filter=String(b.branch_code||""),branches=m.role==="owner"&&m.branch_code==="*"?(filter?[filter]:["KAFR_EL_ARAB","EL_SHOROUK_2"]):[m.branch_code];if(branches.some(x=>!["KAFR_EL_ARAB","EL_SHOROUK_2"].includes(x)))return res({ok:false,error:"فرع غير صحيح."},400);
+ const u=await identity(req),ms=await memberships(u.id),filter=String(b.branch_code||"");
+ const m=ms.find(x=>x.active===true&&x.role==="owner")||ms.find(x=>x.active===true&&["manager","cashier","kitchen"].includes(x.role)&&(!filter||x.branch_code===filter))||ms.find(x=>x.active===true&&x.role==="delivery"&&(!filter||x.branch_code===filter));
+ if(!m)return res({ok:false,error:"هذه الشاشة متاحة للمالك ومدير الفرع والكاشير والمطبخ والمندوب المرتبط بفرعه."},403);
+ if(m.role==="delivery"&&(!m.employee_key||!m.branch_code||filter&&filter!==m.branch_code))return res({ok:false,error:"حساب المندوب غير مرتبط بملف موظف نشط في هذا الفرع."},403);
+ const branches=m.role==="owner"&&m.branch_code==="*"?(filter?[filter]:["KAFR_EL_ARAB","EL_SHOROUK_2"]):[m.branch_code];if(branches.some(x=>!["KAFR_EL_ARAB","EL_SHOROUK_2"].includes(x)))return res({ok:false,error:"فرع غير صحيح."},400);
  let all:any[]=[];for(const branch of branches){if(m.role!=="owner"&&!memberFor(ms,branch))continue;const q=new URLSearchParams({select:"id,branch_code,order_no,customer_name,phone,note,items,subtotal,service_amount,tax_amount,total,order_type,delivery_zone_id,delivery_address,delivery_fee,delivery_latitude,delivery_longitude,payment_method,status,created_at,sent_to_pos_at",org_id:"eq."+ORG,branch_code:"eq."+branch,order:"created_at.desc",limit:"100"});const a=await admin("/rest/v1/cafe_web_orders?"+q);if(Array.isArray(a))all.push(...a)}
+ if(m.role==="delivery"){
+  const eligible=all.filter(o=>o.order_type==="delivery"&&o.status==="sent_to_pos"&&o.branch_code===m.branch_code);
+  const invoiceRows=eligible.length?await invoicesForBranch(m.branch_code):[];
+  all=eligible.filter(o=>{const invoice=matchInvoiceForOrder(invoiceRows,o);return invoice&&canCourierViewOrder(o,invoice,m)});
+ }
  all.sort((a,b)=>String(b.created_at).localeCompare(String(a.created_at)));
  return res({ok:true,role:m.role,branches,orders:all.slice(0,100).map(o=>({...o,phone:m.role==="kitchen"?"":o.phone,delivery_address:m.role==="kitchen"?"":o.delivery_address,delivery_latitude:m.role==="kitchen"?null:o.delivery_latitude,delivery_longitude:m.role==="kitchen"?null:o.delivery_longitude,delivery_fee:m.role==="kitchen"?null:Number(o.delivery_fee||0),branch_name:branchName(o.branch_code)}))})
 }

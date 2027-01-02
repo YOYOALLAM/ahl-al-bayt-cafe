@@ -165,3 +165,36 @@ test("the customer order confirmation has no demo-only language", () => {
   assert.match(websiteSource, /الإجمالي النهائي/);
   assert.match(websiteSource, /c4FinalPreview/);
 });
+
+import { canCourierViewOrder } from "../supabase/functions/cafe-web-orders/courier-access.mjs";
+
+test("courier sees only sent-to-POS delivery orders assigned to them or unassigned in their branch", () => {
+  const member = { active: true, role: "delivery", branch_code: "EL_SHOROUK_2", employee_key: "EMP-22", display_name: "مندوب الشروق" };
+  const order = { order_type: "delivery", status: "sent_to_pos", branch_code: "EL_SHOROUK_2" };
+  const invoice = { branch_code: "EL_SHOROUK_2", payload: { deliveryDriverId: "EMP-22", deliveryRider: "مندوب الشروق" } };
+  assert.equal(canCourierViewOrder(order, invoice, member), true);
+  assert.equal(canCourierViewOrder(order, { ...invoice, payload: { deliveryDriverId: "EMP-99" } }, member), false);
+  assert.equal(canCourierViewOrder(order, { ...invoice, payload: {} }, member), true, "unassigned jobs may be claimed by a branch courier");
+  assert.equal(canCourierViewOrder({ ...order, branch_code: "KAFR_EL_ARAB" }, invoice, member), false);
+  assert.equal(canCourierViewOrder({ ...order, order_type: "pickup" }, invoice, member), false);
+  assert.equal(canCourierViewOrder({ ...order, status: "pending" }, invoice, member), false);
+  assert.equal(canCourierViewOrder(order, invoice, { ...member, employee_key: "" }), false);
+});
+
+test("legacy text assignment is visible only to the matching courier name", () => {
+  const order = { order_type: "delivery", status: "sent_to_pos", branch_code: "KAFR_EL_ARAB" };
+  const invoice = { branch_code: "KAFR_EL_ARAB", payload: { deliveryRider: "مندوب كفر العرب" } };
+  const member = { active: true, role: "delivery", branch_code: "KAFR_EL_ARAB", employee_key: "EMP-1", display_name: "مندوب كفر العرب" };
+  assert.equal(canCourierViewOrder(order, invoice, member), true);
+  assert.equal(canCourierViewOrder(order, invoice, { ...member, display_name: "مندوب آخر" }), false);
+  assert.equal(canCourierViewOrder(order, invoice, { ...member, active: false }), false);
+});
+
+test("online order staff queue includes delivery membership but filters courier data server-side", () => {
+  const edge = readFileSync(new URL("../supabase/functions/cafe-web-orders/index.ts", import.meta.url), "utf8");
+  assert.match(edge, /\["manager","cashier","kitchen","delivery"\]/);
+  assert.match(edge, /m\.role==="delivery"/);
+  assert.match(edge, /canCourierViewOrder\(o,invoice,m\)/);
+  assert.match(edge, /o\.order_type==="delivery"&&o\.status==="sent_to_pos"/);
+  assert.match(edge, /m\.role==="delivery"&&\(!m\.employee_key/);
+});
