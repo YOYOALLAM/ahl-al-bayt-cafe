@@ -38,7 +38,7 @@ try {
     return route.continue();
   });
   await page.goto('http://127.0.0.1:' + address.port + '/pos.html', { waitUntil: 'load' });
-  await page.waitForFunction(() => typeof window.ahlV15CommitOperations === 'function' && typeof hashSyncRowV71 === 'function');
+  await page.waitForFunction(() => typeof window.ahlV15CommitOperations === 'function');
 
   const outcome = await page.evaluate(async () => {
     const calls = [];
