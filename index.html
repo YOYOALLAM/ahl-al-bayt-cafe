@@ -2142,7 +2142,7 @@ async function refreshOnlineOrderAvailability(){
   const deliveryReady=orderType!=='delivery'||(status.delivery_enabled===true&&Boolean(totals.zone));
   badge.textContent=status.enabled
    ?(orderType==='delivery'?'التوصيل متاح لهذا الفرع. الدفع نقدًا عند الاستلام.':'الاستلام من الفرع متاح.')
-   :'استقبال الطلبات متوقف من إعدادات المالك حتى اعتماد الرسوم والضريبة.';
+   :'الطلبات الإلكترونية متوقفة مؤقتًا من إعدادات المالك حتى اعتماد الرسوم والضريبة.';
   if(orderType==='delivery'&&!totals.zone)badge.textContent+=' اختر منطقة توصيل معتمدة لعرض الرسوم.';
   badge.className='c4-warning '+(status.enabled?'':'c4-online-offline');
   const submit=$('c4OrderForm')?.querySelector('button[type="submit"]');
