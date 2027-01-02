@@ -98,6 +98,14 @@ try {
       { id: 'qa-drink', name: 'مشروب اختبار', price: 30, qty: 2 },
       { id: 'qa-extra', name: 'إضافة اختبار', price: 5, qty: 2 },
     ];
+    window.__qaPreflight = {
+      branch: branch(),
+      cart: cart.map(row => ({ id: row.id, qty: row.qty })),
+      requirements: requiredIngredients(cart).map(row => ({
+        product: row.product, qty: row.qty, stockId: row.ingredient?.id || '',
+        stockBranch: row.ingredient?.branch || '', invalid: !!row.invalid,
+      })),
+    };
     completeSale();
   });
 
@@ -108,9 +116,10 @@ try {
     moves: state.moves.filter(row => row.type === 'خصم مشروب').map(row => ({ qty: row.qty, note: row.note })),
     localSavedQty: JSON.parse(localStorage.getItem(KEY) || '{}').inventory?.[0]?.qty,
     invoiceItems: state.invoices[0]?.items?.map(row => ({ id: row.id, qty: row.qty })),
+    preflight: window.__qaPreflight,
   }));
   assert.equal(afterSale.invoices, 1, 'a valid POS sale should create exactly one local invoice');
-  assert.equal(afterSale.stockQty, 18, 'two finished drinks should reduce the branch stock from 20 to 18');
+  assert.equal(afterSale.stockQty, 18, 'two finished drinks should reduce the branch stock from 20 to 18: ' + JSON.stringify(afterSale));
   assert.equal(afterSale.localSavedQty, 18, 'the deducted stock must be persisted with the invoice');
   assert.equal(afterSale.deductions.length, 1, 'only the finished drink should be deducted');
   assert.equal(afterSale.deductions[0].ingredientId, 'INV_KA_qa-drink');
