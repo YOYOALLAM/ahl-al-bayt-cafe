@@ -11,6 +11,7 @@ const mime = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; cha
 
 assert.match(posSource, /cloudClient\.rpc\('cafe_commit_sale_bundle'/, 'new sales must use the atomic server commit');
 assert.match(posSource, /async function v11CommitAtomicSales/, 'cloud sync must commit sale and stock as a single unit');
+assert.doesNotMatch(posSource, /window\.requiredIngredients\s*=\s*\(\)\s*=>\s*\[\]\s*;/, 'the POS must not replace finished-drink deductions with an empty result');
 assert.match(posSource, /stockDeductions/, 'the invoice must carry its finished-drink stock deductions');
 assert.doesNotMatch(posSource, /خصم المبيعات من رصيد المشروب عند إصدار الفاتورة سيتم ربطه في المرحلة الثانية/, 'the inventory notice must not describe an implemented feature as pending');
 
