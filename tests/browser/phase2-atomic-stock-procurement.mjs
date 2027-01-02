@@ -13,6 +13,10 @@ assert.match(source, /cafe_commit_supplier_payment/);
 assert.match(source, /async function v15CommitOperations/);
 assert.match(source, /paymentStatus:payment==='آجل'\?'unpaid':'paid'/);
 assert.match(source, /productId,type:previous===0\?'رصيد افتتاحي':'وارد'/);
+assert.match(source, /function addSupplier\(\)\{if\(!isOwner\(\)\)/);
+assert.match(source, /function addPurchase\(\)\{\s*if\(!isOwner\(\)\)/);
+assert.match(source, /function saveSupplierPayment69\(\)\{if\(!isOwner\(\)\)/);
+assert.match(source, /CM-PUR-/);
 
 const mime = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.mjs': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8' };
 const server = createServer(async (req, res) => {
