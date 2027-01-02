@@ -2102,9 +2102,52 @@ const ONLINE_ORDER_PUBLISHABLE_KEY="sb_publishable_dyX3DN4l6JL5DgEmr-hqlA_Pt3cRq
 async function getOnlineOrdersClient(){const module=await import('./src/online-orders.mjs');return module.createOnlineOrdersClient({baseUrl:ONLINE_ORDER_API_BASE,publishableKey:ONLINE_ORDER_PUBLISHABLE_KEY})}
 async function refreshOnlineOrderAvailability(){
  const badge=$('c4OnlineStatus');if(!badge)return;
- badge.textContent='جارٍ التحقق من تفعيل الطلبات من الخادم…';
- try{const api=await getOnlineOrdersClient(),status=await api.status();s.onlineFeeRates={service:Number(status.service_rate||0),tax:Number(status.tax_rate||0)};const sub=cartSum($('c4Branch')?.value||s.branch,'pickup').sub,service=Math.round(sub*s.onlineFeeRates.service)/100,tax=Math.round(sub*s.onlineFeeRates.tax)/100;const serviceEl=$('c4ServicePreview'),taxEl=$('c4TaxPreview'),totalEl=$('c4FinalPreview');if(serviceEl)serviceEl.textContent=egp(service);if(taxEl)taxEl.textContent=egp(tax);if(totalEl)totalEl.textContent=egp(sub+service+tax);badge.textContent=status.enabled?'الطلب الأونلاين متاح للاستلام من الفرع.':'الطلب الأونلاين متوقف مؤقتًا حتى اعتماد إعدادات الرسوم والضريبة.';badge.className='c4-warning '+(status.enabled?'':'c4-online-offline');const submit=$('c4OrderForm')?.querySelector('button[type="submit"]');if(submit)submit.disabled=!status.enabled||!s.cart.length;}
- catch(error){s.onlineFeeRates=null;for(const id of ['c4ServicePreview','c4TaxPreview','c4FinalPreview']){const el=$(id);if(el)el.textContent='غير متاح';}badge.textContent='تعذر التحقق من خدمة الطلبات. لن يتم تسجيل طلب محلي على أنه طلب حقيقي.';badge.className='c4-warning c4-online-offline';const submit=$('c4OrderForm')?.querySelector('button[type="submit"]');if(submit)submit.disabled=true;}
+ const branchCode=$('c4Branch')?.value||s.branch||'KAFR_EL_ARAB';
+ const orderType=$('c4Type')?.value||'pickup';
+ badge.textContent='جارٍ التحقق من تفعيل الطلبات ومناطق التوصيل من الخادم…';
+ try{
+  const api=await getOnlineOrdersClient(),status=await api.status(branchCode);
+  const previous=s.onlineOrderCapabilities?.[branchCode]||null;
+  s.onlineOrderCapabilities=s.onlineOrderCapabilities||{};
+  s.onlineDeliveryZonesByBranch=s.onlineDeliveryZonesByBranch||{};
+  const zones=(Array.isArray(status.delivery_zones)?status.delivery_zones:[]).map(z=>({
+   id:String(z.id||''),name:String(z.name||''),fee:Number(z.fee||0),
+   etaMinutes:Number(z.eta_minutes||45),active:z.active!==false,branch:branchCode
+  })).filter(z=>z.id&&z.name&&Number.isFinite(z.fee)&&z.fee>=0);
+  const zonesChanged=JSON.stringify(s.onlineDeliveryZonesByBranch[branchCode]||[])!==JSON.stringify(zones);
+  const deliveryGateChanged=Boolean(previous?.delivery_enabled)!==(status.delivery_enabled===true);
+  s.onlineOrderCapabilities[branchCode]=status;
+  s.onlineDeliveryZonesByBranch[branchCode]=zones;
+  if(s.selectedZoneId&&!zones.some(z=>z.id===s.selectedZoneId))s.selectedZoneId='';
+  if(orderType==='delivery'&&status.delivery_enabled!==true){
+   s.orderType='pickup';s.selectedZoneId='';save();renderPortal();return;
+  }
+  if(zonesChanged||deliveryGateChanged){save();renderPortal();return;}
+  s.onlineFeeRates={service:Number(status.service_rate||0),tax:Number(status.tax_rate||0)};
+  const totals=cartSum(branchCode,orderType),fee=orderType==='delivery'?Number(totals.zone?.fee||0):0;
+  const service=Math.round(totals.sub*s.onlineFeeRates.service)/100;
+  const taxBase=totals.sub+(orderType==='delivery'&&status.delivery_fee_tax_mode==='taxable'?fee:0);
+  const tax=Math.round(taxBase*s.onlineFeeRates.tax)/100;
+  const serviceEl=$('c4ServicePreview'),taxEl=$('c4TaxPreview'),totalEl=$('c4FinalPreview'),feeEl=$('c4DeliveryFeePreview');
+  if(serviceEl)serviceEl.textContent=egp(service);
+  if(taxEl)taxEl.textContent=egp(tax);
+  if(feeEl)feeEl.textContent=egp(fee);
+  if(totalEl)totalEl.textContent=egp(totals.sub+fee+service+tax);
+  const deliveryReady=orderType!=='delivery'||(status.delivery_enabled===true&&Boolean(totals.zone));
+  badge.textContent=status.enabled
+   ?(orderType==='delivery'?'التوصيل متاح لهذا الفرع. الدفع نقدًا عند الاستلام.':'الاستلام من الفرع متاح.')
+   :'استقبال الطلبات متوقف من إعدادات المالك حتى اعتماد الرسوم والضريبة.';
+  if(orderType==='delivery'&&!totals.zone)badge.textContent+=' اختر منطقة توصيل معتمدة لعرض الرسوم.';
+  badge.className='c4-warning '+(status.enabled?'':'c4-online-offline');
+  const submit=$('c4OrderForm')?.querySelector('button[type="submit"]');
+  if(submit)submit.disabled=status.enabled!==true||!s.cart.length||!deliveryReady;
+ }catch(error){
+  s.onlineFeeRates=null;
+  for(const id of ['c4ServicePreview','c4TaxPreview','c4FinalPreview','c4DeliveryFeePreview']){const el=$(id);if(el)el.textContent='غير متاح';}
+  badge.textContent='تعذر التحقق من إعدادات الطلبات لهذا الفرع. لن يتم تسجيل طلب محلي على أنه طلب حقيقي.';
+  badge.className='c4-warning c4-online-offline';
+  const submit=$('c4OrderForm')?.querySelector('button[type="submit"]');if(submit)submit.disabled=true;
+ }
 }
 async function refreshLastOnlineOrder(){
  const last=s.onlineOrderTrack;if(!last?.orderNo||!last?.trackingToken)return;
