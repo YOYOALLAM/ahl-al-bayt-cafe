@@ -4553,7 +4553,7 @@ renderFinance14();
     p_movement:{record_key:move.record_key,expected_revision:Number(move._baseRevision)||0,payload:v15Plain(move.payload),deleted:false},
     p_cash_movement:cash?{record_key:cash.record_key,expected_revision:Number(cash._baseRevision)||0,payload:v15Plain(cash.payload),deleted:false}:null
    },context));
-   mark(purchase);mark(stock);mark(move);
+   mark(purchase);mark(stock);mark(move);mark(cash);
   }
 
   // Manual stock changes are a single compare-and-swap transaction with their movement.
