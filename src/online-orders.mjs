@@ -8,10 +8,14 @@ const EXTRA_MENU_IDS = Object.freeze({
   "شريحة ليمون": "lemon",
 });
 
-const PAYMENT_METHODS = Object.freeze({
+const PICKUP_PAYMENT_METHODS = Object.freeze({
   cash: "cash_at_pickup",
   card_at_branch: "card_at_pickup",
   wallet_at_branch: "wallet_at_pickup",
+});
+const DELIVERY_PAYMENT_METHODS = Object.freeze({
+  cash: "cash_on_delivery",
+  cash_on_delivery: "cash_on_delivery",
 });
 
 export function normalizeEgyptianPhone(value) {
@@ -35,8 +39,12 @@ function resolveMenuId(row) {
   return byName[name] || "";
 }
 
-export function buildOnlineOrderPayload({ branch, customerName, phone, note = "", cart, paymentMethod = "cash", idempotencyKey }) {
-  const branchCode = branch === "كفر العرب" ? "KAFR_EL_ARAB" : branch === "الشروق 2" ? "EL_SHOROUK_2" : branch;
+export function buildOnlineOrderPayload({
+  branch, customerName, phone, note = "", cart, paymentMethod = "cash",
+  idempotencyKey, orderType = "pickup", deliveryZoneId = "", deliveryAddress = "",
+  deliveryLatitude = null, deliveryLongitude = null,
+}) {
+  const branchCode = branch === "كفر العرب" ? "KAFR_EL_ARAB" : ["الشروق 2","EL_SHOUROUK_2","EL_SHOROUK_2"].includes(branch) ? "EL_SHOROUK_2" : branch;
   if (!["KAFR_EL_ARAB", "EL_SHOROUK_2"].includes(branchCode)) throw new TypeError("فرع الطلب غير صحيح.");
   const name = String(customerName ?? "").trim();
   if (name.length < 2 || name.length > 80) throw new TypeError("راجع اسم العميل.");
@@ -46,8 +54,37 @@ export function buildOnlineOrderPayload({ branch, customerName, phone, note = ""
   if (typeof idempotencyKey !== "string" || !/^[a-f0-9-]{32,36}$/i.test(idempotencyKey)) {
     throw new TypeError("مفتاح تأكيد الطلب غير صالح.");
   }
-  const method = PAYMENT_METHODS[paymentMethod];
-  if (!method) throw new TypeError("طريقة الدفع غير متاحة.");
+  if (!["pickup", "delivery"].includes(orderType)) throw new TypeError("نوع الطلب غير متاح.");
+
+  let method, zoneId = null, address = null, latitude = null, longitude = null;
+  if (orderType === "delivery") {
+    method = DELIVERY_PAYMENT_METHODS[paymentMethod];
+    zoneId = String(deliveryZoneId ?? "").trim();
+    address = String(deliveryAddress ?? "").trim();
+    if (!method) throw new TypeError("التوصيل متاح حاليًا بالدفع النقدي عند الاستلام فقط.");
+    if (zoneId.length < 2 || zoneId.length > 80) throw new TypeError("اختر منطقة توصيل معتمدة.");
+    if (address.length < 8 || address.length > 400) throw new TypeError("أدخل عنوان توصيل واضحًا من 8 إلى 400 حرف.");
+    const hasLatitude = deliveryLatitude !== null && deliveryLatitude !== undefined && deliveryLatitude !== "";
+    const hasLongitude = deliveryLongitude !== null && deliveryLongitude !== undefined && deliveryLongitude !== "";
+    if (hasLatitude !== hasLongitude) throw new TypeError("أرسل إحداثيي الموقع معًا أو اتركهما فارغين.");
+    if (hasLatitude) {
+      latitude = Number(deliveryLatitude);
+      longitude = Number(deliveryLongitude);
+      if (!Number.isFinite(latitude) || latitude < -90 || latitude > 90
+          || !Number.isFinite(longitude) || longitude < -180 || longitude > 180) {
+        throw new TypeError("إحداثيات موقع التوصيل غير صحيحة.");
+      }
+    }
+  } else {
+    method = PICKUP_PAYMENT_METHODS[paymentMethod];
+    if (!method) throw new TypeError("طريقة الدفع غير متاحة للاستلام من الفرع.");
+    if (String(deliveryZoneId ?? "").trim() || String(deliveryAddress ?? "").trim()
+        || deliveryLatitude !== null && deliveryLatitude !== undefined && deliveryLatitude !== ""
+        || deliveryLongitude !== null && deliveryLongitude !== undefined && deliveryLongitude !== "") {
+      throw new TypeError("لا ترسل بيانات توصيل مع طلب الاستلام من الفرع.");
+    }
+  }
+
   const items = [];
   for (const row of cart) {
     const qty = Number(row?.qty);
@@ -64,7 +101,11 @@ export function buildOnlineOrderPayload({ branch, customerName, phone, note = ""
   return {
     action: "create",
     branch_code: branchCode,
-    order_type: "pickup",
+    order_type: orderType,
+    delivery_zone_id: zoneId,
+    delivery_address: address,
+    delivery_latitude: latitude,
+    delivery_longitude: longitude,
     customer_name: name,
     phone: normalizedPhone,
     note: String(note ?? "").trim().slice(0, 500),
@@ -99,7 +140,7 @@ export function createOnlineOrdersClient({ baseUrl, publishableKey, fetchImpl = 
   }
 
   return Object.freeze({
-    status: () => request({ action: "status" }),
+    status: (branchCode) => request({ action: "status", ...(branchCode ? { branch_code: branchCode } : {}) }),
     create: (payload) => request(payload),
     track: (orderNo, trackingToken) => request({ action: "track", order_no: orderNo, tracking_token: trackingToken }),
   });
