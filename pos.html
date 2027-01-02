@@ -1382,15 +1382,28 @@ function adjustStock(id,op){
  renderAll();window.ahlAuditEvent?.(op==='waste'?'تسجيل هالك':op==='in'?'استلام وارد':'صرف مخزون','مخزون',x.name+' · '+n+' '+x.unit+' · '+reason,x.branch);toast(op==='waste'?'تم تسجيل الهالك وخصمه من المخزون':'تم تحديث المخزون');
 }
 function transferStock(id){
- if(!authIsManager())return toast('تحويل المخزون متاح لمالك النظام فقط.');
- let x=state.inventory.find(x=>x.id===id);if(!x)return;let target=BRANCHES.find(b=>b!==x.branch),raw=prompt('الكمية المراد تحويلها إلى '+target+' ('+x.unit+')');if(raw===null)return;let n=Number(raw);if(!Number.isFinite(n)||n<=0||n>Number(x.qty))return toast('تحقق من الكمية المتاحة');
- let dest=state.inventory.find(z=>z.branch===target&&(x.productId?z.productId===x.productId:z.name.toLowerCase()===x.name.toLowerCase()));if(!dest){if(!confirm('المشروب غير مسجل في الفرع الآخر. هل تريد إنشاء رصيده هناك؟'))return;const targetCode=cloudBranchCode(target);dest={id:x.productId?'INV_'+targetCode+'_'+x.productId:'st'+Date.now(),productId:x.productId||'',name:x.name,qty:0,min:x.min,unit:'وحدة',branch:target,createdAt:now(),updatedAt:now()};state.inventory.push(dest)}if(dest.unit!==x.unit)return toast('وحدة الصنف مختلفة في الفرع المستلم');
- const snap=JSON.stringify(state),stamp=now(),sourceQty=Number(x.qty),destQty=Number(dest.qty)||0;const sourceCost=Number(x.costPerUnit)||0,destCost=Number(dest.costPerUnit)||0;
- // Move the source's current average cost with the quantity; destination uses weighted average when both bases are known.
- if(destQty<=0&&sourceCost>0){dest.costPerUnit=sourceCost;dest.costStatus='منقول مع المخزون';dest.costUpdatedAt=stamp}else if(sourceCost>0&&destCost>0&&destQty+n>0&&!String(dest.costStatus||'').startsWith('مراجعة مطلوبة')){dest.costPerUnit=Number(((destQty*destCost+n*sourceCost)/(destQty+n)).toFixed(4));dest.costStatus='متوسط مرجح';dest.costUpdatedAt=stamp}else if(n>0){dest.costPerUnit=0;dest.costStatus='مراجعة مطلوبة — تكلفة منقولة غير مؤكدة';dest.costUpdatedAt=stamp}
- x.qty=Number((sourceQty-n).toFixed(3));dest.qty=Number((destQty+n).toFixed(3));x.updatedAt=dest.updatedAt=stamp;
- state.moves.push({id:'mv'+Date.now(),date:stamp,branch:x.branch,ingredient:x.name,type:'تحويل صادر',qty:n,unit:x.unit,note:'إلى '+target},{id:'mv'+Date.now()+'b',date:stamp,branch:target,ingredient:x.name,type:'تحويل وارد',qty:n,unit:x.unit,note:'من '+x.branch});
- if(!saveState()){state=normalizeState(JSON.parse(snap));renderAll();return;}renderAll();window.ahlAuditEvent?.('تحويل مخزون','مخزون',x.name+' · '+n+' '+x.unit+' إلى '+target,x.branch);toast('تم تحويل المخزون');
+ if(!currentUser?.isSystemOwner||currentUser.role!=='owner')return toast('تحويل المخزون بين الفرعين متاح لمالك النظام فقط.');
+ const source=state.inventory.find(x=>x.id===id);if(!source)return;
+ if(!source.productId)return toast('هذا السجل لا يرتبط بمشروب من المنيو؛ لا يمكن تحويله آليًا.');
+ const target=BRANCHES.find(b=>b!==source.branch),raw=prompt('الكمية المراد تحويلها إلى '+target+' ('+source.unit+')');
+ if(raw===null)return;const qty=Number(raw);
+ if(!Number.isFinite(qty)||qty<=0||qty>Number(source.qty))return toast('تحقق من الكمية المتاحة.');
+ const dest=state.inventory.find(x=>x.branch===target&&x.productId===source.productId);
+ if(!dest)return toast('سجل المشروب غير موجود في الفرع المستلم. أضف سجل المشروب هناك أولًا ثم أعد التحويل.');
+ if(dest.unit!==source.unit)return toast('وحدة الصنف مختلفة في الفرع المستلم.');
+ const snap=JSON.stringify(state),stamp=now(),transferId='TRF'+Date.now().toString(36)+Math.random().toString(36).slice(2,7);
+ const sourceQty=Number(source.qty)||0,destQty=Number(dest.qty)||0,sourceCost=Number(source.costPerUnit)||0,destCost=Number(dest.costPerUnit)||0;
+ if(destQty<=0&&sourceCost>0){dest.costPerUnit=sourceCost;dest.costStatus='منقول مع المخزون';dest.costUpdatedAt=stamp}
+ else if(sourceCost>0&&destCost>0&&destQty+qty>0&&!String(dest.costStatus||'').startsWith('مراجعة مطلوبة')){dest.costPerUnit=Number(((destQty*destCost+qty*sourceCost)/(destQty+qty)).toFixed(4));dest.costStatus='متوسط مرجح';dest.costUpdatedAt=stamp}
+ else{dest.costPerUnit=0;dest.costStatus='مراجعة مطلوبة — تكلفة منقولة غير مؤكدة';dest.costUpdatedAt=stamp}
+ source.qty=Number((sourceQty-qty).toFixed(3));dest.qty=Number((destQty+qty).toFixed(3));source.updatedAt=dest.updatedAt=stamp;
+ state.moves.push(
+  {id:'TRF-'+transferId+'-OUT',transferId,transferDirection:'out',date:stamp,branch:source.branch,ingredient:source.name,productId:source.productId,type:'تحويل صادر',qty,unit:source.unit,note:'تحويل مخزون إلى '+target},
+  {id:'TRF-'+transferId+'-IN',transferId,transferDirection:'in',date:stamp,branch:target,ingredient:source.name,productId:source.productId,type:'تحويل وارد',qty,unit:source.unit,note:'تحويل مخزون من '+source.branch}
+ );
+ if(!saveState()){state=normalizeState(JSON.parse(snap));renderAll();return}
+ renderAll();window.ahlAuditEvent?.('تحويل مخزون','مخزون',source.name+' · '+qty+' '+source.unit+' إلى '+target,source.branch);
+ toast('تم تسجيل التحويل محليًا؛ سيُعتمد في السحابة كعملية واحدة عند المزامنة.');
 }
 $('recipeIngredient').addEventListener('change',()=>{let ingredient=state.inventory.find(x=>x.id===$('recipeIngredient').value);if(ingredient&&[...$('recipeUnit').options].some(o=>o.value===ingredient.unit))$('recipeUnit').value=ingredient.unit});
 function renderRecipeSelects(){$('recipeProduct').innerHTML=state.menu.map(x=>`<option value="${esc(x.id)}">${esc(x.name)}</option>`).join('');$('recipeIngredient').innerHTML=state.inventory.filter(x=>x.branch===branch()).map(x=>`<option value="${esc(x.id)}">${esc(x.name)} · ${x.qty} ${esc(x.unit)}</option>`).join('')||'<option value="">أضف مكونات للمخزون أولاً</option>'}
@@ -4483,6 +4496,27 @@ renderFinance14();
    await v15ApplyRows([saved],remote,newBaseline);context.uploaded++;mark(supplier);
   }
 
+  // Cross-branch transfers are owner-only and committed by the existing server-side transfer transaction.
+  const transferMoves=rows.filter(r=>r.entity==='moves'&&r.payload?.transferId&&['تحويل صادر','تحويل وارد'].includes(r.payload?.type));
+  const transferIds=[...new Set(transferMoves.map(r=>String(r.payload.transferId)))];
+  for(const transferId of transferIds){
+   const pair=transferMoves.filter(r=>String(r.payload.transferId)===transferId);
+   const out=pair.find(r=>r.payload?.transferDirection==='out'&&r.payload?.type==='تحويل صادر');
+   const incoming=pair.find(r=>r.payload?.transferDirection==='in'&&r.payload?.type==='تحويل وارد');
+   if(!out||!incoming||pair.length!==2)throw new Error('تحويل المخزون '+transferId+' غير مكتمل؛ لن يتم رفع أي جزء منه.');
+   const productId=String(out.payload.productId||''),qty=Number(out.payload.qty)||0;
+   if(!productId||incoming.payload.productId!==productId||Math.abs((Number(incoming.payload.qty)||0)-qty)>0.002)throw new Error('بيانات طرفي تحويل المخزون غير متطابقة.');
+   const source=out.branch_code,target=incoming.branch_code;
+   if(source===target||incoming.payload.transferId!==transferId)throw new Error('فرعا تحويل المخزون غير صحيحين.');
+   const sourceStock=rows.find(r=>r.entity==='inventory'&&r.branch_code===source&&r.payload?.productId===productId);
+   const targetStock=rows.find(r=>r.entity==='inventory'&&r.branch_code===target&&r.payload?.productId===productId);
+   if(!sourceStock||!targetStock)throw new Error('تحويل المخزون لا يحتوي على رصيدي الفرعين معًا.');
+   await processOnce('تحويل المخزون '+transferId,()=>v15Rpc('cafe_transfer_finished_drink',{
+    p_org_id:orgId,p_transfer_id:transferId,p_source_branch:source,p_target_branch:target,p_product_id:productId,p_quantity:qty
+   },context));
+   mark(sourceStock);mark(targetStock);mark(out);mark(incoming);
+  }
+
   // Supplier receipts must commit purchase + finished-drink stock + movement together.
   const purchases=rows.filter(r=>r.entity==='purchases'&&Number(r._baseRevision)===0);
   for(const purchase of purchases){
@@ -4547,7 +4581,7 @@ renderFinance14();
   });if(before!==afterState&&cloudClient&&cloudSession)queueCloudSync();return result;};
   wrapped.__v15Wrapped=true;window[name]=wrapped;
  };
- ['addStock','addPurchase','addSupplier'].forEach(v15Wrap);
+ ['addStock','addPurchase','addSupplier','transferStock'].forEach(v15Wrap);
  document.getElementById('supplierPaySave')?.addEventListener('click',()=>setTimeout(()=>{if(cloudClient&&cloudSession)queueCloudSync()},0));
 })();
 </script>
