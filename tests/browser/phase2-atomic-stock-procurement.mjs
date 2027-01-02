@@ -86,10 +86,23 @@ try {
       { ...row(branch, 'supplierPayments', payment.id, payment), _baseRevision: 0 },
     ], new Map(), 'qa-org', {});
 
+    const transferId = 'TRF-QA-TRANSFER-01';
+    const sourceBranch = 'KAFR_EL_ARAB', targetBranch = 'EL_SHOROUK_2';
+    const sourceInventory = { ...stock, branch: 'كفر العرب', qty: 18 };
+    const targetInventory = { ...stock, id: 'INV_EL_SHOROUK_2_coffee', branch: 'الشروق 2', qty: 22 };
+    const transferOut = { id: 'TRF-' + transferId + '-OUT', transferId, transferDirection: 'out', productId: 'coffee', type: 'تحويل صادر', qty: 2, branch: 'كفر العرب' };
+    const transferIn = { id: 'TRF-' + transferId + '-IN', transferId, transferDirection: 'in', productId: 'coffee', type: 'تحويل وارد', qty: 2, branch: 'الشروق 2' };
+    const transferResult = await window.ahlV15CommitOperations([
+      { ...row(sourceBranch, 'inventory', sourceInventory.id, sourceInventory, 1), _baseRevision: 1 },
+      { ...row(targetBranch, 'inventory', targetInventory.id, targetInventory, 1), _baseRevision: 1 },
+      { ...row(sourceBranch, 'moves', transferOut.id, transferOut), _baseRevision: 0 },
+      { ...row(targetBranch, 'moves', transferIn.id, transferIn), _baseRevision: 0 },
+    ], new Map(), 'qa-org', {});
+
     return {
       calls: calls.map(c => ({ name: c.name, args: c.args })),
-      counts: [stockResult.uploaded, purchaseResult.uploaded, paymentResult.uploaded],
-      handled: [stockResult.handledKeys.size, purchaseResult.handledKeys.size, paymentResult.handledKeys.size],
+      counts: [stockResult.uploaded, purchaseResult.uploaded, paymentResult.uploaded, transferResult.uploaded],
+      handled: [stockResult.handledKeys.size, purchaseResult.handledKeys.size, paymentResult.handledKeys.size, transferResult.handledKeys.size],
     };
   });
 
@@ -97,19 +110,25 @@ try {
     'cafe_commit_stock_adjustment',
     'cafe_commit_purchase_receipt',
     'cafe_commit_supplier_payment',
+    'cafe_transfer_finished_drink',
   ]);
   assert.equal(outcome.calls[0].args.p_movement.payload.productId, 'coffee');
   assert.equal(outcome.calls[1].args.p_purchase.payload.paymentStatus, 'unpaid');
   assert.equal(outcome.calls[1].args.p_stock.payload.qty, 24);
   assert.equal(outcome.calls[2].args.p_payment.payload.amount, 5);
   assert.equal(outcome.calls[2].args.p_cash_movement, null);
-  assert.deepEqual(outcome.counts, [2, 3, 2]);
-  assert.deepEqual(outcome.handled, [2, 3, 2]);
+  assert.deepEqual(outcome.counts, [2, 3, 2, 4]);
+  assert.deepEqual(outcome.handled, [2, 3, 2, 4]);
+  assert.equal(outcome.calls[3].args.p_transfer_id, 'TRF-QA-TRANSFER-01');
+  assert.equal(outcome.calls[3].args.p_source_branch, 'KAFR_EL_ARAB');
+  assert.equal(outcome.calls[3].args.p_target_branch, 'EL_SHOROUK_2');
+  assert.equal(outcome.calls[3].args.p_quantity, 2);
   assert.deepEqual(errors, []);
   console.log('PASS: manual stock changes use the atomic stock-adjustment RPC');
   console.log('PASS: supplier receipt commits purchase, inventory and movement as one bundle');
   console.log('PASS: supplier payments update the purchase balance and payment ledger atomically');
   console.log('PASS: non-cash supplier payments do not create a cash-drawer movement');
+  console.log('PASS: inter-branch transfers use the existing owner-only atomic transfer RPC');
 } finally {
   await browser.close();
   await new Promise(resolveClose => server.close(resolveClose));
