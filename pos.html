@@ -4558,9 +4558,11 @@ renderFinance14();
    const cash=p.method==='نقدي'?findRow(branch,'cashMovements','CM-SUP-'+String(p.id||payment.record_key)):null;
    if(p.method==='نقدي'&&!cash)throw new Error('السداد النقدي للمورد لا يحتوي على حركة خزنة مقابلة.');
    if(p.method!=='نقدي'&&rows.some(r=>r.entity==='cashMovements'&&r.branch_code===branch&&r.record_key==='CM-SUP-'+String(p.id||payment.record_key)))throw new Error('لا يجوز للسداد غير النقدي تغيير درج النقدية.');
+   const purchaseRemote=remote.get(cloudRowKey(purchase));
+   const purchaseRevision=Number(purchaseRemote?.revision)||Number(purchase._baseRevision)||0;
    await processOnce('سداد المورد '+payment.record_key,()=>v15Rpc('cafe_commit_supplier_payment',{
     p_org_id:orgId,p_branch_code:branch,p_action_key:'supplier_payment:'+String(p.id||payment.record_key),
-    p_purchase:{record_key:purchase.record_key,expected_revision:Number(purchase._baseRevision)||0,payload:v15Plain(purchase.payload),deleted:false},
+    p_purchase:{record_key:purchase.record_key,expected_revision:purchaseRevision,payload:v15Plain(purchase.payload),deleted:false},
     p_payment:{record_key:payment.record_key,expected_revision:Number(payment._baseRevision)||0,payload:v15Plain(payment.payload),deleted:false},
     p_cash_movement:cash?{record_key:cash.record_key,expected_revision:Number(cash._baseRevision)||0,payload:v15Plain(cash.payload),deleted:false}:null
    },context));
